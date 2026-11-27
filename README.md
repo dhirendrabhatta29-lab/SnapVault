@@ -1,6 +1,6 @@
 # SnapVault (Android)
 
-**AI-powered screenshot, photo & shared-link organizer for Android — inspired by Pixel Screenshots and Mindspace.**
+**AI-powered screenshot, photo & shared-link organizer for Android — inspired by Pixel Screenshots and Mind Space.**
 
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026%E2%80%9335)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0%2B-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
@@ -56,27 +56,27 @@ SnapVault uses the **Google Gemini API** (with selectable Gemini 3.x Flash model
 
 ## Screenshots
 
-| Home | Gallery | Cleaner |
-| :---: | :---: | :---: |
-| ![Home Screen](docs/screenshots/home.png) | ![Gallery Screen](docs/screenshots/gallery.png) | ![Cleaner Screen](docs/screenshots/cleaner.png) |
+| Home                                        | Gallery                                           | Cleaner                                           |
+| :-----------------------------------------: | :-----------------------------------------------: | :-----------------------------------------------: |
+| ![Home Screen](docs/screenshots/home.png)   | ![Gallery Screen](docs/screenshots/gallery.png)   | ![Cleaner Screen](docs/screenshots/cleaner.png)   |
 
-| Links Vault | Settings (API & Models) | Settings (Trash, Rescan & Themes) |
-| :---: | :---: | :---: |
-| ![Links Screen](docs/screenshots/links.png) | ![Settings Screen](docs/screenshots/settings.png) | ![Settings Options](docs/screenshots/settings_options.png) |
+| Links Vault                                   | Settings (API & Models)                             | Settings (Trash, Rescan & Themes)                            |
+| :-------------------------------------------: | :-------------------------------------------------: | :----------------------------------------------------------: |
+| ![Links Screen](docs/screenshots/links.png)   | ![Settings Screen](docs/screenshots/settings.png)   | ![Settings Options](docs/screenshots/settings_options.png)   |
 
 ---
 
 ## Tech Stack & Architecture
 
-| Layer | Technology |
-| :--- | :--- |
-| **UI & Design** | Jetpack Compose, Material 3, Material Icons Extended, Adaptive Icons (with Monochrome Material You support) |
-| **State & Lifecycle** | `ViewModel`, `StateFlow`, `lifecycle-runtime-compose`, Kotlin Coroutines |
-| **Local Persistence** | Room (`2.6.1`) with KSP (`ScreenshotEntity`, `MovieEntity`, `ListItemEntity`, `CalendarEventEntity`, `SavedLinkEntity`) |
+| Layer                  | Technology                                                                                                                  |
+| :--------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| **UI & Design**        | Jetpack Compose, Material 3, Material Icons Extended, Adaptive Icons (with Monochrome Material You support)                 |
+| **State & Lifecycle**  | `ViewModel`, `StateFlow`, `lifecycle-runtime-compose`, Kotlin Coroutines                                                    |
+| **Local Persistence**  | Room (`2.6.1`) with KSP (`ScreenshotEntity`, `MovieEntity`, `ListItemEntity`, `CalendarEventEntity`, `SavedLinkEntity`)     |
 | **AI & Metadata APIs** | Retrofit `2.11.0`, OkHttp `4.12.0`, Gson — Google Gemini `v1beta` (`generateContent` + structured JSON schema) & TMDb `/3/` |
-| **Media & Storage** | Android `MediaStore`, `PickMultipleVisualMedia`, `IS_TRASHED` / `createTrashRequest`, OpenGraph HTML metadata fetcher |
-| **Background Work** | AndroidX `WorkManager` (`2.10.0`) |
-| **Image Loading** | Coil Compose (`2.7.0`) |
+| **Media & Storage**    | Android `MediaStore`, `PickMultipleVisualMedia`, `IS_TRASHED` / `createTrashRequest`, OpenGraph HTML metadata fetcher       |
+| **Background Work**    | AndroidX `WorkManager` (`2.10.0`)                                                                                           |
+| **Image Loading**      | Coil Compose (`2.7.0`)                                                                                                      |
 
 ### Project Structure
 
@@ -138,7 +138,7 @@ app/src/main/
 
 ## Credits & Acknowledgments
 
-- **Inspiration**: [Google Pixel Screenshots](https://store.google.com/intl/en/ideas/articles/pixel-screenshots/) and Mindspace workflows.
+- **Inspiration**: [Google Pixel Screenshots](https://store.google.com/intl/en/ideas/articles/pixel-screenshots/) and Mind Space workflows.
 - **AI Extraction**: Powered by the [Google Gemini API](https://ai.google.dev/).
 - **Movie Metadata & Posters**: This product uses the [TMDb API](https://www.themoviedb.org/documentation/api) but is not endorsed or certified by TMDb.
 - **Open-Source Libraries**:
