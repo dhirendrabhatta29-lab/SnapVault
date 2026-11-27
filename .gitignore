@@ -14,6 +14,7 @@ app/build/
 
 # Local configuration & secrets (NEVER commit API keys or local SDK paths)
 local.properties
+keystore.properties
 *.jks
 *.keystore
 google-services.json
