@@ -1,0 +1,2 @@
+-keep class com.snapvault.app.data.remote.** { *; }
+-keep class com.snapvault.app.data.local.** { *; }

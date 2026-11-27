@@ -1,0 +1,35 @@
+# Built application files
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+
+# Gradle & Kotlin build caches
+.gradle/
+.kotlin/
+build/
+app/build/
+*/build/
+
+# Local configuration & secrets (NEVER commit API keys or local SDK paths)
+local.properties
+*.jks
+*.keystore
+google-services.json
+
+# Android Studio / IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Logs & OS files
+*.log
+*.hprof
+.DS_Store
+Thumbs.db
