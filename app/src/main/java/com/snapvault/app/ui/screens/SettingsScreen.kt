@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -91,16 +92,31 @@ fun SettingsScreen(
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(
+                        "Settings",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground
+                )
             )
         }
     ) { innerPadding ->
@@ -109,15 +125,13 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             // --- 1. API KEYS & LIVE VERIFICATION ---
             item {
-                Text(
-                    text = "API Keys & Verification",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                SectionHeader(
+                    icon = Icons.Default.Key,
+                    title = "API Keys & Verification"
                 )
                 Card(
                     colors = snapCardColors(),
@@ -136,7 +150,11 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Google Gemini API", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = "Google Gemini API",
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
                                 VerificationPill(
                                     status = geminiStatus,
                                     verifiedLabel = "Verified • $selectedGeminiModel"
@@ -245,7 +263,9 @@ fun SettingsScreen(
                                 },
                                 enabled = geminiStatus.status != VerificationStatus.CHECKING,
                                 shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
                             ) {
                                 if (geminiStatus.status == VerificationStatus.CHECKING) {
                                     CircularProgressIndicator(
@@ -263,7 +283,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
 
                         // TMDb Key
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -272,7 +292,11 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("TMDb Movie API", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = "TMDb Movie API",
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
                                 VerificationPill(tmdbStatus)
                             }
                             OutlinedTextField(
@@ -301,7 +325,9 @@ fun SettingsScreen(
                                 onClick = { onVerifyTmdb(tmdbKey) },
                                 enabled = tmdbStatus.status != VerificationStatus.CHECKING,
                                 shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
                             ) {
                                 if (tmdbStatus.status == VerificationStatus.CHECKING) {
                                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -320,11 +346,9 @@ fun SettingsScreen(
 
             // --- 2. SILENT MOVE-TO-TRASH & STORAGE PERMISSIONS ---
             item {
-                Text(
-                    text = "Silent Trash & Media Access",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                SectionHeader(
+                    icon = Icons.Default.DeleteSweep,
+                    title = "Silent Trash & Media Access"
                 )
                 Card(
                     colors = snapCardColors(),
@@ -341,8 +365,12 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text("Zero-Popup Move to Trash", fontWeight = FontWeight.SemiBold)
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = "Zero-Popup Move to Trash",
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
                                 Text(
                                     text = "Swipe-left in Cleaner moves images to Android Trash instead of permanently deleting them.",
                                     style = MaterialTheme.typography.bodySmall,
@@ -351,7 +379,7 @@ fun SettingsScreen(
                             }
                             Surface(
                                 color = if (trashAccess.isSilentTrashReady) KeepGreen.copy(alpha = 0.18f)
-                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
                                 shape = RoundedCornerShape(999.dp)
                             ) {
                                 Text(
@@ -360,7 +388,8 @@ fun SettingsScreen(
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
                         }
@@ -390,11 +419,9 @@ fun SettingsScreen(
 
             // --- 3. LIBRARY RE-ANALYSIS (RESCAN ALL) ---
             item {
-                Text(
-                    text = "Library & Re-Analysis",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                SectionHeader(
+                    icon = Icons.Default.Refresh,
+                    title = "Library & Re-Analysis"
                 )
                 Card(
                     colors = snapCardColors(),
@@ -406,7 +433,11 @@ fun SettingsScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Rescan All Active Items", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "Rescan All Active Items",
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                         Text(
                             text = "Re-analyze all non-trashed screenshots and imported photos using \"$selectedGeminiModel\" and your current TMDb key.",
                             style = MaterialTheme.typography.bodySmall,
@@ -416,7 +447,9 @@ fun SettingsScreen(
                             onClick = { showRescanDialog = true },
                             enabled = !isScanning,
                             shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
                         ) {
                             if (isScanning) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -432,13 +465,11 @@ fun SettingsScreen(
                 }
             }
 
-            // --- 4. APPEARANCE & THEMING (MATERIAL 3 EXPRESSIVE + LIQUID GLASS) ---
+            // --- 4. APPEARANCE & THEMING ---
             item {
-                Text(
-                    text = "Appearance & Theme",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                SectionHeader(
+                    icon = Icons.Default.Palette,
+                    title = "Appearance & Theme"
                 )
                 Card(
                     colors = snapCardColors(),
@@ -475,7 +506,21 @@ fun SettingsScreen(
                                 SegmentedButton(
                                     selected = darkMode == mode,
                                     onClick = { onSelectDarkMode(mode) },
-                                    shape = SegmentedButtonDefaults.itemShape(index, AppDarkMode.entries.size)
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = AppDarkMode.entries.size,
+                                        baseShape = RoundedCornerShape(14.dp)
+                                    ),
+                                    border = SegmentedButtonDefaults.borderStroke(
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+                                        width = 1.dp
+                                    ),
+                                    colors = SegmentedButtonDefaults.colors(
+                                        activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        inactiveContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
+                                        inactiveContentColor = MaterialTheme.colorScheme.onSurface
+                                    )
                                 ) {
                                     Text(mode.label, maxLines = 1)
                                 }
@@ -487,11 +532,9 @@ fun SettingsScreen(
 
             // --- 5. BACKGROUND AUTO-SCAN (WORKMANAGER) ---
             item {
-                Text(
-                    text = "Background Auto-Scan",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                SectionHeader(
+                    icon = Icons.Default.Schedule,
+                    title = "Background Auto-Scan"
                 )
                 Card(
                     colors = snapCardColors(),
@@ -508,8 +551,12 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Auto-Scan via WorkManager", fontWeight = FontWeight.SemiBold)
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = "Auto-Scan via WorkManager",
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
                                 Text(
                                     text = "Silently sort new screenshots when online and battery isn't low.",
                                     style = MaterialTheme.typography.bodySmall,
@@ -528,7 +575,21 @@ fun SettingsScreen(
                                     SegmentedButton(
                                         selected = autoScanIntervalMinutes == mins,
                                         onClick = { onUpdateAutoScan(true, mins) },
-                                        shape = SegmentedButtonDefaults.itemShape(index, intervalOptions.size)
+                                        shape = SegmentedButtonDefaults.itemShape(
+                                            index = index,
+                                            count = intervalOptions.size,
+                                            baseShape = RoundedCornerShape(14.dp)
+                                        ),
+                                        border = SegmentedButtonDefaults.borderStroke(
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+                                            width = 1.dp
+                                        ),
+                                        colors = SegmentedButtonDefaults.colors(
+                                            activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            inactiveContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
+                                            inactiveContentColor = MaterialTheme.colorScheme.onSurface
+                                        )
                                     ) {
                                         Text("Every $label", maxLines = 1)
                                     }
@@ -569,6 +630,39 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun SectionHeader(
+    icon: ImageVector,
+    title: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+    }
+}
+
+@Composable
 private fun PermissionActionRow(
     title: String,
     subtitle: String,
@@ -581,8 +675,13 @@ private fun PermissionActionRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
@@ -591,20 +690,26 @@ private fun PermissionActionRow(
         }
         FilledTonalButton(
             onClick = onClick,
+            shape = RoundedCornerShape(999.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.defaultMinSize(minWidth = 88.dp, minHeight = 36.dp),
             colors = if (granted) {
                 ButtonDefaults.filledTonalButtonColors(
                     containerColor = KeepGreen.copy(alpha = 0.18f),
                     contentColor = KeepGreen
                 )
             } else {
-                ButtonDefaults.filledTonalButtonColors()
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
             }
         ) {
             if (granted) {
-                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(4.dp))
             }
-            Text(buttonLabel, maxLines = 1)
+            Text(buttonLabel, maxLines = 1, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -628,7 +733,7 @@ private fun VerificationPill(
             DeleteRed.copy(alpha = 0.18f), DeleteRed, "Not Verified", Icons.Default.ErrorOutline
         )
         VerificationStatus.UNVERIFIED -> Quad(
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
             MaterialTheme.colorScheme.onSurfaceVariant,
             "Not Verified",
             Icons.AutoMirrored.Filled.HelpOutline
@@ -667,28 +772,64 @@ private fun ThemeStyleOptionCard(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val swatchBrush = when (style) {
-        AppThemeStyle.MATERIAL_EXPRESSIVE -> Brush.linearGradient(
-            listOf(Color(0xFF8B5CF6), Color(0xFFEC4899), Color(0xFF14B8A6))
-        )
-        AppThemeStyle.LIQUID_GLASS -> Brush.linearGradient(
-            listOf(Color(0xFF38BDF8), Color(0xFFC4B5FD), Color(0xFF99F6E4))
-        )
-        AppThemeStyle.CLASSIC -> Brush.linearGradient(
-            listOf(Color(0xFF4F46E5), Color(0xFF6366F1))
-        )
+    val isDark = LocalIsDarkTheme.current
+
+    // Mini live UI preview palette for each theme style
+    val (previewBg, previewCard, previewAccent) = when (style) {
+        AppThemeStyle.MATERIAL_EXPRESSIVE -> if (isDark) {
+            Triple(
+                Brush.linearGradient(listOf(Color(0xFF151026), Color(0xFF231538))),
+                Color(0xFF2D2247),
+                Color(0xFFCBB6FF)
+            )
+        } else {
+            Triple(
+                Brush.linearGradient(listOf(Color(0xFFF7F0FF), Color(0xFFFFEEF6))),
+                Color.White,
+                Color(0xFF6A38D4)
+            )
+        }
+
+        AppThemeStyle.LIQUID_GLASS -> if (isDark) {
+            Triple(
+                Brush.linearGradient(listOf(Color(0xFF071529), Color(0xFF131135))),
+                Color.White.copy(alpha = 0.18f),
+                Color(0xFF7DD3FC)
+            )
+        } else {
+            Triple(
+                Brush.linearGradient(listOf(Color(0xFFD8ECFF), Color(0xFFE7DEFF))),
+                Color.White.copy(alpha = 0.78f),
+                Color(0xFF0284C7)
+            )
+        }
+
+        AppThemeStyle.CLASSIC -> if (isDark) {
+            Triple(
+                Brush.linearGradient(listOf(Color(0xFF0E1016), Color(0xFF151822))),
+                Color(0xFF1E2230),
+                Color(0xFF818CF8)
+            )
+        } else {
+            Triple(
+                Brush.linearGradient(listOf(Color(0xFFF8F9FC), Color(0xFFEEF0F7))),
+                Color.White,
+                Color(0xFF4F46E5)
+            )
+        }
     }
 
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.50f else 0.70f)
         } else {
-            MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)
+            MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.48f else 0.65f)
         },
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(
             width = if (selected) 2.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -699,14 +840,41 @@ private fun ThemeStyleOptionCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Mini live UI preview swatch
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(swatchBrush)
-            )
+                    .size(width = 52.dp, height = 42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(previewBg)
+                    .padding(6.dp)
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(previewCard)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(22.dp)
+                            .height(7.dp)
+                            .clip(CircleShape)
+                            .background(previewAccent)
+                    )
+                }
+            }
+
             Column(modifier = Modifier.weight(1f)) {
-                Text(style.label, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = style.label,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 Text(
                     text = style.subtitle,
                     style = MaterialTheme.typography.bodySmall,

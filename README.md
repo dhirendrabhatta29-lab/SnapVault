@@ -16,6 +16,7 @@ SnapVault uses the **Google Gemini API** (with selectable Gemini 3.x Flash model
 ## Features
 
 ### 1. Home — Movie Library & Unified Extracted Lists
+- **Quick-Stats Overview**: At-a-glance pill counters for collected **Movies**, **Lists**, and **Events** beneath a glowing header badge.
 - **TMDb Movie Library**: Automatically detects movies and TV shows mentioned in screenshots, imported photos, or shared links, and enriches them with posters (`w500`), ratings, release years, and overviews via the TMDb Search API. Tap any poster for a full details bottom sheet and watched toggle.
 - **Segmented Extracted Lists**: Unified **Shopping List**, **To-Do List**, and **Detected Calendar Events** populated automatically from both screenshots/photos and shared links (plus manual item entry).
 - **Quick Actions**: One-tap **Scan New Screenshots**, **Add Photos** (multi-image Photo Picker), and **Rescan All** (with confirmation dialog).
@@ -49,7 +50,7 @@ SnapVault uses the **Google Gemini API** (with selectable Gemini 3.x Flash model
   - Or specify any **Custom** model ID.
 - **Live API Key Verification**: Tests your selected Gemini model first (with automatic Flash model discovery/fallback) and validates TMDb v3 API Keys or v4 Read Access Tokens via `/3/authentication`, showing a live **Verified** badge with the active model name.
 - **Rescan All**: Reset analysis state on all active items and re-run extraction whenever you switch Gemini models or update your TMDb key.
-- **Theming**: Switch between **Material 3 Expressive**, **Liquid Glass** (frosted translucent surfaces, specular borders, aurora gradient backdrop, floating pill nav bar), and **Classic Clean**, with **System / Light / Dark** mode.
+- **Theming**: Switch between **Material 3 Expressive**, **Liquid Glass** (frosted translucent surfaces, specular borders, ambient radial glow orbs, floating pill nav bar), and **Classic Clean**, with live mini UI previews and **System / Light / Dark** edge-to-edge mode.
 - **Background Auto-Scan**: Toggle periodic background scanning via Android `WorkManager` (`15m` / `1h` / `6h` intervals, network + battery-not-low constraints).
 
 ---
@@ -148,6 +149,12 @@ app/src/main/
   - [Retrofit](https://square.github.io/retrofit/) & [OkHttp](https://square.github.io/okhttp/) (Square, Inc.) — Apache License 2.0
   - [Gson](https://github.com/google/gson) (Google LLC) — Apache License 2.0
   - [Coil](https://coil-kt.github.io/coil/) (Coil Contributors) — Apache License 2.0
+
+---
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for the full release history, including `v1.1.0` (2026 adaptive icon, Silent Move-to-Trash, Gemini 3.x selector, Photo Picker import, and dark/light contrast + visual polish).
 
 ---
 

@@ -64,7 +64,7 @@ fun ScreenshotsScreen(
             Text(
                 text = "Screenshots Gallery",
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
+                color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(Modifier.height(10.dp))
 

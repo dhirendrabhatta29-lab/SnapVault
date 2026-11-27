@@ -68,7 +68,7 @@ fun CleanerScreen(
                 Text(
                     text = "Screenshot Cleaner",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
                     text = "${queue.size} left to review",

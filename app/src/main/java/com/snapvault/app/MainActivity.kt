@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -15,6 +16,7 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -60,6 +62,29 @@ class MainActivity : ComponentActivity() {
                 themeStyle = uiState.themeStyle,
                 darkMode = uiState.darkMode
             ) {
+                val isDark = LocalIsDarkTheme.current
+                DisposableEffect(isDark) {
+                    enableEdgeToEdge(
+                        statusBarStyle = if (isDark) {
+                            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                        } else {
+                            SystemBarStyle.light(
+                                android.graphics.Color.TRANSPARENT,
+                                android.graphics.Color.TRANSPARENT
+                            )
+                        },
+                        navigationBarStyle = if (isDark) {
+                            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                        } else {
+                            SystemBarStyle.light(
+                                android.graphics.Color.TRANSPARENT,
+                                android.graphics.Color.TRANSPARENT
+                            )
+                        }
+                    )
+                    onDispose {}
+                }
+
                 SnapVaultBackdrop {
                     SnapVaultRoot(viewModel = viewModel)
                 }
@@ -207,49 +232,101 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
         return
     }
 
-    val isLiquidGlass = LocalAppThemeStyle.current == AppThemeStyle.LIQUID_GLASS
+    val themeStyle = LocalAppThemeStyle.current
     val isDark = LocalIsDarkTheme.current
+
+    val navItemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        selectedTextColor = MaterialTheme.colorScheme.primary,
+        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            if (isLiquidGlass) {
-                // Apple-inspired floating Liquid Glass pill navigation bar
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.78f),
-                    border = snapCardBorder(),
-                    tonalElevation = 0.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    NavigationBar(
-                        containerColor = Color.Transparent,
+            when (themeStyle) {
+                AppThemeStyle.LIQUID_GLASS -> {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.80f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        border = snapCardBorder(),
                         tonalElevation = 0.dp,
-                        modifier = Modifier.clip(RoundedCornerShape(999.dp))
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                    ) {
+                        NavigationBar(
+                            containerColor = Color.Transparent,
+                            tonalElevation = 0.dp,
+                            modifier = Modifier.clip(RoundedCornerShape(999.dp))
+                        ) {
+                            NavTab.entries.forEach { tab ->
+                                NavigationBarItem(
+                                    selected = activeTab == tab,
+                                    onClick = { activeTab = tab },
+                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                    label = { Text(tab.label, maxLines = 1) },
+                                    colors = navItemColors
+                                )
+                            }
+                        }
+                    }
+                }
+
+                AppThemeStyle.MATERIAL_EXPRESSIVE -> {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.92f else 0.96f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.14f)
+                        ),
+                        shadowElevation = 10.dp,
+                        tonalElevation = 3.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                    ) {
+                        NavigationBar(
+                            containerColor = Color.Transparent,
+                            tonalElevation = 0.dp,
+                            modifier = Modifier.clip(RoundedCornerShape(999.dp))
+                        ) {
+                            NavTab.entries.forEach { tab ->
+                                NavigationBarItem(
+                                    selected = activeTab == tab,
+                                    onClick = { activeTab = tab },
+                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                    label = { Text(tab.label, maxLines = 1) },
+                                    colors = navItemColors
+                                )
+                            }
+                        }
+                    }
+                }
+
+                AppThemeStyle.CLASSIC -> {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     ) {
                         NavTab.entries.forEach { tab ->
                             NavigationBarItem(
                                 selected = activeTab == tab,
                                 onClick = { activeTab = tab },
                                 icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                label = { Text(tab.label, maxLines = 1) }
+                                label = { Text(tab.label, maxLines = 1) },
+                                colors = navItemColors
                             )
                         }
-                    }
-                }
-            } else {
-                NavigationBar {
-                    NavTab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = activeTab == tab,
-                            onClick = { activeTab = tab },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label, maxLines = 1) }
-                        )
                     }
                 }
             }

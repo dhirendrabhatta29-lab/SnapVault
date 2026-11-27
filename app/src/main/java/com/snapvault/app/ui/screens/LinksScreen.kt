@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +28,8 @@ import com.snapvault.app.data.local.SavedLinkEntity
 import com.snapvault.app.ui.components.CategoryBadge
 import com.snapvault.app.ui.components.EmptyStateCard
 import com.snapvault.app.ui.components.formatShortDate
+import com.snapvault.app.ui.theme.snapCardBorder
+import com.snapvault.app.ui.theme.snapCardColors
 
 @Composable
 fun LinksScreen(
@@ -51,6 +54,8 @@ fun LinksScreen(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
                 Icon(Icons.Default.AddLink, contentDescription = "Add Link")
@@ -67,7 +72,7 @@ fun LinksScreen(
             Text(
                 text = "Links & Saved Stuff",
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
+                color = MaterialTheme.colorScheme.onBackground
             )
             Text(
                 text = "Share Instagram Reels, TikToks, or any URL directly to SnapVault",
@@ -159,8 +164,9 @@ private fun SavedLinkCard(
     onDelete: () -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        shape = MaterialTheme.shapes.large,
+        colors = snapCardColors(),
+        border = snapCardBorder(),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
@@ -207,6 +213,7 @@ private fun SavedLinkCard(
                     text = link.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
