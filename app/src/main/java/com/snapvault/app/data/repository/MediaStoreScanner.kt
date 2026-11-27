@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
+import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -76,7 +77,7 @@ class MediaStoreScanner(private val context: Context) {
      */
     suspend fun encodeImageToBase64(uriString: String): String? = withContext(Dispatchers.IO) {
         runCatching {
-            val uri = Uri.parse(uriString)
+            val uri = uriString.toUri()
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, bounds)
@@ -107,7 +108,7 @@ class MediaStoreScanner(private val context: Context) {
      * - Otherwise on Android 11+ (API 30+), falls back to MediaStore.createTrashRequest(..., true).
      */
     fun trashScreenshot(uriString: String): PendingIntent? {
-        val uri = Uri.parse(uriString)
+        val uri = uriString.toUri()
         val canSilentTrash =
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MediaStore.canManageMedia(context)) ||
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager())

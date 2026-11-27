@@ -535,16 +535,14 @@ class SnapVaultRepository(
     suspend fun toggleListItem(id: Long, completed: Boolean) = db.listItemDao().setCompleted(id, completed)
     suspend fun deleteListItem(id: Long) = db.listItemDao().deleteById(id)
 
-    suspend fun syncEventToCalendar(event: CalendarEventEntity): Boolean {
+    suspend fun syncEventToCalendar(event: CalendarEventEntity) {
         val deviceId = calendarHelper.insertEventDirectly(event)
-        return if (deviceId != null) {
+        if (deviceId != null) {
             db.calendarEventDao().markSynced(event.id, deviceId)
-            true
         } else {
             val intent = calendarHelper.buildInsertCalendarIntent(event)
             appContext.startActivity(intent)
             db.calendarEventDao().markSynced(event.id, null)
-            true
         }
     }
 

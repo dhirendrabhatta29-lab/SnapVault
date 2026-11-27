@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -630,7 +631,7 @@ private fun VerificationPill(
             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
             MaterialTheme.colorScheme.onSurfaceVariant,
             "Not Verified",
-            Icons.Default.HelpOutline
+            Icons.AutoMirrored.Filled.HelpOutline
         )
     }
 

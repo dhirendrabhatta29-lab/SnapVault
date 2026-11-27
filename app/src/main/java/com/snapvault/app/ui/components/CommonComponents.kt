@@ -42,8 +42,8 @@ data class SilentTrashAccessState(
 fun readSilentTrashAccessState(context: Context): SilentTrashAccessState {
     val supportsAllFiles = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
     val supportsManageMedia = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val allFiles = if (supportsAllFiles) Environment.isExternalStorageManager() else true
-    val manageMedia = if (supportsManageMedia) MediaStore.canManageMedia(context) else false
+    val allFiles = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+    val manageMedia = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MediaStore.canManageMedia(context)
     return SilentTrashAccessState(
         isAllFilesGranted = allFiles,
         isManageMediaGranted = manageMedia,

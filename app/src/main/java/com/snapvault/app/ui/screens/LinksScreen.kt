@@ -1,7 +1,7 @@
 package com.snapvault.app.ui.screens
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -114,7 +114,7 @@ fun LinksScreen(
                             link = link,
                             onOpen = {
                                 runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)))
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, link.url.toUri()))
                                 }
                             },
                             onDelete = { onDeleteLink(link.id) }
