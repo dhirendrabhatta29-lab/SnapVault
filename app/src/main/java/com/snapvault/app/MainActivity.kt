@@ -16,8 +16,8 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -221,13 +221,15 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
             isScanning = uiState.isScanning,
             snackbarHostState = snackbarHostState,
             onBack = { showSettingsPage = false },
+            onScanNew = ::requestPermissionsAndScan,
+            onImportPhotos = ::openPhotoPicker,
+            onRescanAll = viewModel::rescanAllScreenshots,
             onVerifyGemini = viewModel::verifyAndSaveGeminiKey,
             onSelectGeminiModel = viewModel::selectGeminiModel,
             onVerifyTmdb = viewModel::verifyAndSaveTmdbKey,
             onUpdateAutoScan = { enabled, mins -> viewModel.updateAutoScan(context, enabled, mins) },
             onSelectThemeStyle = viewModel::setThemeStyle,
-            onSelectDarkMode = viewModel::setDarkMode,
-            onRescanAll = viewModel::rescanAllScreenshots
+            onSelectDarkMode = viewModel::setDarkMode
         )
         return
     }
@@ -236,9 +238,9 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
     val isDark = LocalIsDarkTheme.current
 
     val navItemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        selectedTextColor = MaterialTheme.colorScheme.primary,
-        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        selectedIconColor = MaterialTheme.colorScheme.onBackground,
+        selectedTextColor = MaterialTheme.colorScheme.onBackground,
+        indicatorColor = Color.Transparent,
         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -248,75 +250,44 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
         contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            when (themeStyle) {
-                AppThemeStyle.LIQUID_GLASS -> {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.80f),
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        border = snapCardBorder(),
-                        tonalElevation = 0.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                    ) {
-                        NavigationBar(
-                            containerColor = Color.Transparent,
-                            tonalElevation = 0.dp,
-                            modifier = Modifier.clip(RoundedCornerShape(999.dp))
-                        ) {
-                            NavTab.entries.forEach { tab ->
-                                NavigationBarItem(
-                                    selected = activeTab == tab,
-                                    onClick = { activeTab = tab },
-                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                    label = { Text(tab.label, maxLines = 1) },
-                                    colors = navItemColors
-                                )
-                            }
-                        }
-                    }
-                }
-
-                AppThemeStyle.MATERIAL_EXPRESSIVE -> {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.92f else 0.96f),
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.14f)
-                        ),
-                        shadowElevation = 10.dp,
-                        tonalElevation = 3.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                    ) {
-                        NavigationBar(
-                            containerColor = Color.Transparent,
-                            tonalElevation = 0.dp,
-                            modifier = Modifier.clip(RoundedCornerShape(999.dp))
-                        ) {
-                            NavTab.entries.forEach { tab ->
-                                NavigationBarItem(
-                                    selected = activeTab == tab,
-                                    onClick = { activeTab = tab },
-                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                    label = { Text(tab.label, maxLines = 1) },
-                                    colors = navItemColors
-                                )
-                            }
-                        }
-                    }
-                }
-
-                AppThemeStyle.CLASSIC -> {
+            if (themeStyle == AppThemeStyle.LIQUID_GLASS) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.72f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = snapCardBorder(),
+                    tonalElevation = 0.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 10.dp)
+                ) {
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface
+                        containerColor = Color.Transparent,
+                        tonalElevation = 0.dp,
+                        modifier = Modifier.clip(RoundedCornerShape(999.dp))
+                    ) {
+                        NavTab.entries.forEach { tab ->
+                            NavigationBarItem(
+                                selected = activeTab == tab,
+                                onClick = { activeTab = tab },
+                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                label = { Text(tab.label, maxLines = 1) },
+                                colors = navItemColors
+                            )
+                        }
+                    }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                    )
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        contentColor = MaterialTheme.colorScheme.onBackground,
+                        tonalElevation = 0.dp
                     ) {
                         NavTab.entries.forEach { tab ->
                             NavigationBarItem(
@@ -341,8 +312,6 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
                     isScanning = uiState.isScanning,
                     hasGeminiKey = uiState.hasGeminiKey,
                     onScanClick = ::requestPermissionsAndScan,
-                    onAddPhotosClick = ::openPhotoPicker,
-                    onRescanAllClick = viewModel::rescanAllScreenshots,
                     onOpenSettings = { showSettingsPage = true },
                     onToggleMovieWatched = viewModel::toggleMovieWatched,
                     onDeleteMovie = viewModel::deleteMovie,

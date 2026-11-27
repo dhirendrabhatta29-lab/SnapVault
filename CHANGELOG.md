@@ -2,6 +2,22 @@
 
 All notable changes to **SnapVault** are documented in this file.
 
+## [1.2.0] - 2026-11-28
+
+### Changed
+- **Content-First Minimal Home Screen**:
+  - Replaced the Home header badge, subtitle, quick-stats pills, action button stack, and API banner card with a clean `"SnapVault"` header row featuring subtle `Refresh` and `Settings` icon buttons (with an accent indicator dot when no Gemini key is configured).
+  - Wrapped the Home feed in Material 3 `PullToRefreshBox` so pulling down scans for new screenshots.
+  - Moved the **Movies** section directly to the top with a quiet count badge, replaced segmented button borders with borderless tonal pill tabs (`Shopping`, `To-Dos`, `Events`), and replaced boxed empty states with calm borderless placeholders.
+  - Updated checklist and calendar event rows to flat `16.dp` surface-tinted containers (`surfaceVariant` at 35% alpha) with clean `10.dp` spacing.
+- **Consolidated Controls in Settings**:
+  - Added a **Library & Actions** group near the top of Settings containing **Scan New Screenshots**, **Import Photos from Device**, and **Rescan All Active Items**.
+  - Unified Settings sections with quiet `0.5.dp` hair-thin dividers and borders.
+- **Refined Minimal Theming & Navigation**:
+  - Removed loud background glow orbs and heavy colored card borders across **Material 3 Expressive** (`#0E0E12` / `#FAFAFC`) and **Liquid Glass** (subtle frosted surfaces with `0.75.dp` rim highlights).
+  - Simplified the bottom `NavigationBar` to a clean flat surface with a `0.5.dp` top divider (or soft frosted pill in Liquid Glass mode) and monochrome active icons/labels.
+  - Standardized `20.dp` horizontal margins and borderless empty states across Gallery, Cleaner, and Links.
+
 ## [1.1.0] - 2026-11-28
 
 ### Added

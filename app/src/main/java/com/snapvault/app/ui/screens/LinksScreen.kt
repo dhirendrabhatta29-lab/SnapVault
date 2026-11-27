@@ -66,16 +66,16 @@ fun LinksScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 20.dp)
         ) {
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "Links & Saved Stuff",
+                text = "Links",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "Share Instagram Reels, TikToks, or any URL directly to SnapVault",
+                text = "Share Reels, TikToks, or web links to SnapVault",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

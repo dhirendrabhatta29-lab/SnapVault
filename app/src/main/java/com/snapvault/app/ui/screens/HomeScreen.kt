@@ -1,6 +1,5 @@
 package com.snapvault.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,20 +11,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.snapvault.app.data.local.*
-import com.snapvault.app.ui.components.EmptyStateCard
 import com.snapvault.app.ui.components.formatDateTime
 import com.snapvault.app.ui.theme.*
 import java.util.Locale
@@ -39,8 +40,6 @@ fun HomeScreen(
     isScanning: Boolean,
     hasGeminiKey: Boolean,
     onScanClick: () -> Unit,
-    onAddPhotosClick: () -> Unit,
-    onRescanAllClick: () -> Unit,
     onOpenSettings: () -> Unit,
     onToggleMovieWatched: (MovieEntity) -> Unit,
     onDeleteMovie: (Long) -> Unit,
@@ -51,372 +50,250 @@ fun HomeScreen(
     onDeleteCalendarEvent: (Long) -> Unit
 ) {
     var selectedMovie by remember { mutableStateOf<MovieEntity?>(null) }
-    var activeListTab by remember { mutableIntStateOf(0) } // 0 = Shopping, 1 = To-Dos, 2 = Calendar Events
+    var activeListTab by remember { mutableIntStateOf(0) } // 0 = Shopping, 1 = To-Dos, 2 = Events
     var showAddDialog by remember { mutableStateOf(false) }
-    var showRescanDialog by remember { mutableStateOf(false) }
 
     val shoppingItems = remember(listItems) { listItems.filter { it.listType == ListType.SHOPPING } }
     val todoItems = remember(listItems) { listItems.filter { it.listType == ListType.TODO } }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    PullToRefreshBox(
+        isRefreshing = isScanning,
+        onRefresh = onScanClick,
+        modifier = Modifier.fillMaxSize()
     ) {
-        // Header Row + Quick-Stats Pills + Action Controls
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Minimal Top Header
+            item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Text(
+                        text = "SnapVault",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1
+                    )
+
                     Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.primary,
-                                            MaterialTheme.colorScheme.secondary
-                                        )
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
+                        IconButton(
+                            onClick = onScanClick,
+                            enabled = !isScanning
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            if (isScanning) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Scan screenshots",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
 
-                        Column {
-                            Text(
-                                text = "SnapVault",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = "Screenshots & links, organized by Gemini",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        IconButton(onClick = onOpenSettings) {
+                            Box {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = "Settings",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (!hasGeminiKey) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .align(Alignment.TopEnd)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary)
+                                    )
+                                }
+                            }
                         }
                     }
+                }
+            }
 
-                    FilledTonalIconButton(
-                        onClick = onOpenSettings,
-                        shape = CircleShape,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        )
+            // Movies Section (starts immediately at top)
+            item {
+                Column(modifier = Modifier.padding(bottom = 12.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
-                    }
-                }
-
-                // Compact 3-pill quick-stats row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    QuickStatPill(
-                        icon = Icons.Default.Movie,
-                        label = "${movies.size} Movies",
-                        accent = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickStatPill(
-                        icon = Icons.Default.Checklist,
-                        label = "${listItems.size} Lists",
-                        accent = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickStatPill(
-                        icon = Icons.Default.Event,
-                        label = "${calendarEvents.size} Events",
-                        accent = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Full-width expressive primary Scan button
-                Button(
-                    onClick = onScanClick,
-                    enabled = !isScanning,
-                    shape = RoundedCornerShape(999.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                ) {
-                    if (isScanning) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                        Spacer(Modifier.width(10.dp))
                         Text(
-                            text = "Scanning Screenshots...",
-                            maxLines = 1,
-                            softWrap = false,
-                            fontWeight = FontWeight.SemiBold
+                            text = "Movies",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        if (movies.isNotEmpty()) {
+                            Text(
+                                text = "${movies.size}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    if (movies.isEmpty()) {
+                        QuietEmptyPlaceholder(
+                            icon = Icons.Default.Movie,
+                            message = "Movies from your screenshots & reels will appear here"
                         )
                     } else {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Scan New Screenshots",
-                            maxLines = 1,
-                            softWrap = false,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                // Balanced 2-column secondary actions: Add Photos + Rescan All
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    FilledTonalButton(
-                        onClick = onAddPhotosClick,
-                        enabled = !isScanning,
-                        shape = RoundedCornerShape(999.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp)
-                    ) {
-                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Add Photos", maxLines = 1, softWrap = false)
-                    }
-
-                    OutlinedButton(
-                        onClick = { showRescanDialog = true },
-                        enabled = !isScanning,
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
-                        ),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onBackground
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp)
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Rescan All", maxLines = 1, softWrap = false)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(movies, key = { it.id }) { movie ->
+                                MoviePosterCard(
+                                    movie = movie,
+                                    onClick = { selectedMovie = movie }
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        if (!hasGeminiKey) {
+            // Lists Section Header + Minimal Pill Tabs
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    border = snapCardBorder(),
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenSettings() }
-                ) {
+                Column(modifier = Modifier.padding(bottom = 4.dp)) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Key, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Connect & Verify API Keys",
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                        Text(
+                            text = "Lists",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        if (activeListTab != 2) {
+                            IconButton(
+                                onClick = { showAddDialog = true },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Add Item",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    val tabs = listOf("Shopping", "To-Dos", "Events")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        tabs.forEachIndexed { index, label ->
+                            val selected = activeListTab == index
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(
+                                        if (selected) MaterialTheme.colorScheme.surfaceVariant
+                                        else Color.Transparent
+                                    )
+                                    .clickable { activeListTab = index }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (selected) MaterialTheme.colorScheme.onSurface
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            when (activeListTab) {
+                0 -> {
+                    if (shoppingItems.isEmpty()) {
+                        item {
+                            QuietEmptyPlaceholder(
+                                icon = Icons.Default.ShoppingBag,
+                                message = "Shopping items spotted in screenshots will appear here"
                             )
-                            Text(
-                                "Open Settings to verify your Gemini & TMDb keys and choose your theme.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                        }
+                    } else {
+                        items(shoppingItems, key = { it.id }) { item ->
+                            ChecklistRow(
+                                item = item,
+                                onToggle = { onToggleListItem(item) },
+                                onDelete = { onDeleteListItem(item.id) }
+                            )
+                        }
+                    }
+                }
+
+                1 -> {
+                    if (todoItems.isEmpty()) {
+                        item {
+                            QuietEmptyPlaceholder(
+                                icon = Icons.Default.CheckCircleOutline,
+                                message = "To-dos and reminders from screenshots will appear here"
+                            )
+                        }
+                    } else {
+                        items(todoItems, key = { it.id }) { item ->
+                            ChecklistRow(
+                                item = item,
+                                onToggle = { onToggleListItem(item) },
+                                onDelete = { onDeleteListItem(item.id) }
+                            )
+                        }
+                    }
+                }
+
+                2 -> {
+                    if (calendarEvents.isEmpty()) {
+                        item {
+                            QuietEmptyPlaceholder(
+                                icon = Icons.Default.Event,
+                                message = "Dates and events detected in screenshots will appear here"
+                            )
+                        }
+                    } else {
+                        items(calendarEvents, key = { it.id }) { event ->
+                            CalendarEventRow(
+                                event = event,
+                                onSync = { onSyncCalendarEvent(event) },
+                                onDelete = { onDeleteCalendarEvent(event.id) }
                             )
                         }
                     }
                 }
             }
-        }
 
-        // Movie Library Section (TMDb-enriched)
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Movie Library (${movies.size})",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Powered by TMDb",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-
-            if (movies.isEmpty()) {
-                EmptyStateCard(
-                    icon = Icons.Default.Movie,
-                    title = "No movies collected yet",
-                    subtitle = "Screenshot a movie recommendation on Instagram Reels or share a TikTok link — Gemini will extract it and TMDb will pull the poster & details here."
-                )
-            } else {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(movies, key = { it.id }) { movie ->
-                        MoviePosterCard(
-                            movie = movie,
-                            onClick = { selectedMovie = movie }
-                        )
-                    }
-                }
-            }
-        }
-
-        // Extracted Lists & Calendar Events Section
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Extracted Lists",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                if (activeListTab != 2) {
-                    TextButton(onClick = { showAddDialog = true }) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Add Item")
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val tabs = listOf(
-                    "Shopping (${shoppingItems.size})",
-                    "To-Dos (${todoItems.size})",
-                    "Events (${calendarEvents.size})"
-                )
-                tabs.forEachIndexed { index, label ->
-                    SegmentedButton(
-                        selected = activeListTab == index,
-                        onClick = { activeListTab = index },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = tabs.size,
-                            baseShape = RoundedCornerShape(14.dp)
-                        ),
-                        border = SegmentedButtonDefaults.borderStroke(
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
-                            width = 1.dp
-                        ),
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            inactiveContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
-                            inactiveContentColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    ) {
-                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-
-        when (activeListTab) {
-            0 -> {
-                if (shoppingItems.isEmpty()) {
-                    item {
-                        EmptyStateCard(
-                            icon = Icons.Default.ShoppingBag,
-                            title = "Shopping list is empty",
-                            subtitle = "Products spotted in your screenshots or shared links will appear here."
-                        )
-                    }
-                } else {
-                    items(shoppingItems, key = { it.id }) { item ->
-                        ChecklistRow(
-                            item = item,
-                            onToggle = { onToggleListItem(item) },
-                            onDelete = { onDeleteListItem(item.id) }
-                        )
-                    }
-                }
-            }
-
-            1 -> {
-                if (todoItems.isEmpty()) {
-                    item {
-                        EmptyStateCard(
-                            icon = Icons.Default.CheckCircleOutline,
-                            title = "No to-dos detected yet",
-                            subtitle = "Actionable reminders and tasks from chats or screenshots show up here."
-                        )
-                    }
-                } else {
-                    items(todoItems, key = { it.id }) { item ->
-                        ChecklistRow(
-                            item = item,
-                            onToggle = { onToggleListItem(item) },
-                            onDelete = { onDeleteListItem(item.id) }
-                        )
-                    }
-                }
-            }
-
-            2 -> {
-                if (calendarEvents.isEmpty()) {
-                    item {
-                        EmptyStateCard(
-                            icon = Icons.Default.Event,
-                            title = "No dates or events detected",
-                            subtitle = "When Gemini spots a date, concert, release, or meeting in a screenshot, you can sync it straight to your device calendar."
-                        )
-                    }
-                } else {
-                    items(calendarEvents, key = { it.id }) { event ->
-                        CalendarEventRow(
-                            event = event,
-                            onSync = { onSyncCalendarEvent(event) },
-                            onDelete = { onDeleteCalendarEvent(event.id) }
-                        )
-                    }
-                }
-            }
+            item { Spacer(Modifier.height(12.dp)) }
         }
     }
 
@@ -454,7 +331,7 @@ fun HomeScreen(
                         Text(
                             text = movie.title,
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.height(4.dp))
                         Row(
@@ -549,40 +426,43 @@ fun HomeScreen(
             }
         )
     }
+}
 
-    if (showRescanDialog) {
-        AlertDialog(
-            onDismissRequest = { showRescanDialog = false },
-            icon = { Icon(Icons.Default.Refresh, contentDescription = null) },
-            title = { Text("Rescan All Items?") },
-            text = {
-                Text("This will reset analysis status on all active screenshots and photos and re-analyze them using your current Gemini model and TMDb key.")
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showRescanDialog = false
-                    onRescanAllClick()
-                }) {
-                    Text("Rescan All")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRescanDialog = false }) {
-                    Text("Cancel")
-                }
-            }
+@Composable
+private fun QuietEmptyPlaceholder(
+    icon: ImageVector,
+    message: String
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            modifier = Modifier.size(28.dp)
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
     }
 }
 
 @Composable
 private fun MoviePosterCard(movie: MovieEntity, onClick: () -> Unit) {
-    Card(
-        shape = MaterialTheme.shapes.large,
+    Surface(
+        shape = RoundedCornerShape(16.dp),
         border = snapCardBorder(),
         modifier = Modifier
-            .width(132.dp)
-            .height(210.dp)
+            .width(128.dp)
+            .height(196.dp)
             .clickable(onClick = onClick)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -600,23 +480,28 @@ private fun MoviePosterCard(movie: MovieEntity, onClick: () -> Unit) {
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Movie, contentDescription = null, modifier = Modifier.size(40.dp))
+                    Icon(
+                        Icons.Default.Movie,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(34.dp)
+                    )
                 }
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(84.dp)
+                    .height(80.dp)
                     .align(Alignment.BottomCenter)
                     .background(
-                        Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f)))
+                        Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)))
                     )
             )
 
             if (movie.rating > 0.0) {
                 Surface(
-                    color = Color.Black.copy(alpha = 0.7f),
+                    color = Color.Black.copy(alpha = 0.65f),
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -645,7 +530,7 @@ private fun MoviePosterCard(movie: MovieEntity, onClick: () -> Unit) {
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(8.dp)
-                        .size(20.dp)
+                        .size(18.dp)
                 )
             }
 
@@ -658,7 +543,7 @@ private fun MoviePosterCard(movie: MovieEntity, onClick: () -> Unit) {
                     text = movie.title,
                     color = Color.White,
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -680,23 +565,24 @@ private fun ChecklistRow(
     onToggle: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Card(
-        shape = MaterialTheme.shapes.medium,
-        colors = snapCardColors(),
-        border = snapCardBorder(),
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(checked = item.isCompleted, onCheckedChange = { onToggle() })
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     textDecoration = if (item.isCompleted) TextDecoration.LineThrough else TextDecoration.None
                 )
                 val meta = listOf(item.priceOrDueHint, item.details).filter { it.isNotBlank() }.joinToString(" • ")
@@ -706,59 +592,6 @@ private fun ChecklistRow(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-            }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Close, contentDescription = "Delete", modifier = Modifier.size(18.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun CalendarEventRow(
-    event: CalendarEventEntity,
-    onSync: () -> Unit,
-    onDelete: () -> Unit
-) {
-    Card(
-        shape = MaterialTheme.shapes.medium,
-        colors = snapCardColors(),
-        border = snapCardBorder(),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(event.title, fontWeight = FontWeight.SemiBold)
-                Text(
-                    text = formatDateTime(event.startTimeMillis),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (event.location.isNotBlank()) {
-                    Text(
-                        text = event.location,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            if (event.isSyncedToCalendar) {
-                AssistChip(
-                    onClick = {},
-                    label = { Text("Synced") },
-                    leadingIcon = { Icon(Icons.Default.Check, contentDescription = null, tint = KeepGreen, modifier = Modifier.size(16.dp)) }
-                )
-            } else {
-                FilledTonalButton(onClick = onSync) {
-                    Text("Add")
                 }
             }
             IconButton(onClick = onDelete) {
@@ -774,39 +607,72 @@ private fun CalendarEventRow(
 }
 
 @Composable
-private fun QuickStatPill(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    accent: Color,
-    modifier: Modifier = Modifier
+private fun CalendarEventRow(
+    event: CalendarEventEntity,
+    onSync: () -> Unit,
+    onDelete: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.60f),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = snapCardBorder(),
-        modifier = modifier
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = icon,
+                Icons.Default.CalendarMonth,
                 contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(15.dp)
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(5.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = event.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = formatDateTime(event.startTimeMillis),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (event.location.isNotBlank()) {
+                    Text(
+                        text = event.location,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (event.isSyncedToCalendar) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = "Synced",
+                    tint = KeepGreen,
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp)
+                        .size(18.dp)
+                )
+            } else {
+                TextButton(onClick = onSync) {
+                    Text("Add")
+                }
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Delete",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }

@@ -56,7 +56,7 @@ fun CleanerScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
@@ -66,7 +66,7 @@ fun CleanerScreen(
         ) {
             Column {
                 Text(
-                    text = "Screenshot Cleaner",
+                    text = "Cleaner",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -78,35 +78,39 @@ fun CleanerScreen(
             }
             if (canUndo) {
                 IconButton(onClick = onUndo) {
-                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo last keep")
+                    Icon(
+                        Icons.AutoMirrored.Filled.Undo,
+                        contentDescription = "Undo last keep",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
         // Reassurance + Silent Trash status banner
         Surface(
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         Icons.Default.Shield,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Swipe left moves to Trash — extracted movies, lists & events stay saved!",
+                        text = "Swipe left moves to Trash — extracted data stays saved.",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
@@ -116,14 +120,14 @@ fun CleanerScreen(
                             Icons.Default.CheckCircle,
                             contentDescription = null,
                             tint = KeepGreen,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "Silent Trash active — no confirmation popups",
                             style = MaterialTheme.typography.labelSmall,
                             color = KeepGreen,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 } else {
@@ -135,7 +139,7 @@ fun CleanerScreen(
                         Text(
                             text = "Grant access for zero-popup Trash:",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
                         if (trashAccess.supportsManageMedia && !trashAccess.isManageMediaGranted) {
@@ -166,8 +170,8 @@ fun CleanerScreen(
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 EmptyStateCard(
                     icon = Icons.Default.DoneAll,
-                    title = "All caught up!",
-                    subtitle = "You've cleaned through all your screenshots. Tap Scan anytime to check for new ones.",
+                    title = "All caught up",
+                    subtitle = "You've reviewed all screenshots. Pull down on Home or tap Scan anytime.",
                     actionLabel = "Scan for New Screenshots",
                     onAction = onScanClick
                 )
@@ -240,22 +244,22 @@ fun CleanerScreen(
 
             // Action Buttons (Left = Delete file, Right = Keep)
             Row(
-                horizontalArrangement = Arrangement.spacedBy(32.dp),
+                horizontalArrangement = Arrangement.spacedBy(28.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     onClick = { onDeleteFileKeepData(topCard) },
                     shape = CircleShape,
-                    color = DeleteRed.copy(alpha = 0.14f),
-                    border = BorderStroke(2.dp, DeleteRed),
-                    modifier = Modifier.size(68.dp)
+                    color = DeleteRed.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, DeleteRed.copy(alpha = 0.55f)),
+                    modifier = Modifier.size(62.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Default.DeleteOutline,
                             contentDescription = "Delete screenshot",
                             tint = DeleteRed,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(28.dp)
                         )
                     }
                 }
@@ -263,16 +267,16 @@ fun CleanerScreen(
                 Surface(
                     onClick = { onKeep(topCard) },
                     shape = CircleShape,
-                    color = KeepGreen.copy(alpha = 0.14f),
-                    border = BorderStroke(2.dp, KeepGreen),
-                    modifier = Modifier.size(68.dp)
+                    color = KeepGreen.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, KeepGreen.copy(alpha = 0.55f)),
+                    modifier = Modifier.size(62.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Default.Favorite,
                             contentDescription = "Keep screenshot",
                             tint = KeepGreen,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(28.dp)
                         )
                     }
                 }
