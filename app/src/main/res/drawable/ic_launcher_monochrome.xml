@@ -2,11 +2,29 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
+    android:viewportWidth="512"
+    android:viewportHeight="512">
 
-    <!-- Abstract 2026 monochrome silhouette for Material You themed icons -->
-    <path
-        android:fillColor="#FF000000"
-        android:pathData="M30,52 C29,34 45,27 64,31 C74,33 79,40 77,46 C75,51 69,50 65,46 C56,39 43,42 40,53 C38,57 31,57 30,52 Z M78,56 C79,74 63,81 44,77 C34,75 29,68 31,62 C33,57 39,58 43,62 C52,69 65,66 68,55 C70,51 77,51 78,56 Z M54,45.5 Q54,54 62.5,54 Q54,54 54,62.5 Q54,54 45.5,54 Q54,54 54,45.5 Z" />
+    <group
+        android:pivotX="256"
+        android:pivotY="256"
+        android:scaleX="0.69"
+        android:scaleY="0.69">
+        <group android:translateX="-12">
+            <!-- Back card -->
+            <path
+                android:fillColor="#FF000000"
+                android:pathData="M126,184 C126,168 134,156 148,148 L226,103 C240,95 254,103 254,119 L254,246 C254,262 246,274 232,282 L154,327 C140,335 126,327 126,311 Z" />
+            <!-- Middle card -->
+            <path
+                android:fillAlpha="0.68"
+                android:fillColor="#FF000000"
+                android:pathData="M186,216 C186,200 194,188 208,180 L286,135 C300,127 314,135 314,151 L314,278 C314,294 306,306 292,314 L214,359 C200,367 186,359 186,343 Z" />
+            <!-- Front curled sheet -->
+            <path
+                android:fillAlpha="0.42"
+                android:fillColor="#FF000000"
+                android:pathData="M248,250 C248,234 256,222 270,214 L346,170 C360,162 374,170 374,186 L374,248 C374,282 384,306 402,326 C412,337 408,352 394,360 L316,405 C302,413 288,409 278,396 C258,370 248,340 248,304 Z" />
+        </group>
+    </group>
 </vector>

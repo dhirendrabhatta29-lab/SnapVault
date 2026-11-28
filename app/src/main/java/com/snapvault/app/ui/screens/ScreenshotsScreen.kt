@@ -3,6 +3,7 @@ package com.snapvault.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -19,30 +20,36 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.snapvault.app.data.local.ScreenshotEntity
 import com.snapvault.app.data.local.SnapCategory
 import com.snapvault.app.ui.components.CategoryBadge
-import com.snapvault.app.ui.components.EmptyStateCard
 import com.snapvault.app.ui.components.categoryLabel
 import com.snapvault.app.ui.components.formatShortDate
+import com.snapvault.app.ui.theme.snapCardBorder
+import com.snapvault.app.ui.theme.snapCardColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScreenshotsScreen(
     screenshots: List<ScreenshotEntity>,
     onScanClick: () -> Unit,
-    onAddPhotosClick: () -> Unit,
-    onAnalyzeSingle: (ScreenshotEntity) -> Unit
+    onAnalyzeSingle: (ScreenshotEntity) -> Unit,
+    onAddPhotosClick: (() -> Unit)? = null
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var activeDetail by remember { mutableStateOf<ScreenshotEntity?>(null) }
+    var showTrashedFolder by remember { mutableStateOf(false) }
 
-    val filtered = remember(screenshots, searchQuery, selectedCategory) {
-        screenshots.filter { shot ->
+    val allActive = remember(screenshots) { screenshots.filter { !it.isFileDeleted } }
+    val allTrashed = remember(screenshots) { screenshots.filter { it.isFileDeleted } }
+
+    val filteredActive = remember(allActive, searchQuery, selectedCategory) {
+        allActive.filter { shot ->
             val matchesCategory = selectedCategory == null || shot.category == selectedCategory
             val q = searchQuery.trim().lowercase()
             val matchesQuery = q.isBlank() ||
@@ -54,24 +61,40 @@ fun ScreenshotsScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Scaffold(
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        floatingActionButton = {
+            if (onAddPhotosClick != null) {
+                FloatingActionButton(
+                    onClick = onAddPhotosClick,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ) {
+                    Icon(Icons.Default.AddPhotoAlternate, contentDescription = "Add photos")
+                }
+            }
+        }
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(innerPadding)
                 .padding(horizontal = 20.dp)
         ) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             Text(
                 text = "Gallery",
                 style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search text, movies, chats...") },
+                placeholder = { Text("Search inside screenshots...") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotBlank()) {
@@ -92,11 +115,11 @@ fun ScreenshotsScreen(
                     FilterChip(
                         selected = selectedCategory == null,
                         onClick = { selectedCategory = null },
-                        label = { Text("All (${screenshots.size})") }
+                        label = { Text("All (${allActive.size})") }
                     )
                 }
                 items(SnapCategory.all) { cat ->
-                    val count = screenshots.count { it.category == cat }
+                    val count = allActive.count { it.category == cat }
                     FilterChip(
                         selected = selectedCategory == cat,
                         onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
@@ -107,23 +130,102 @@ fun ScreenshotsScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            if (filtered.isEmpty()) {
-                EmptyStateCard(
-                    icon = Icons.Default.PhotoLibrary,
-                    title = "No screenshots found",
-                    subtitle = "Grant media access and tap Scan to import your device screenshots, or tap + to add any photo.",
-                    actionLabel = "Scan Device Screenshots",
-                    onAction = onScanClick
-                )
+            // Dedicated Trashed Folder at the top (instead of blank tiles inside the gallery)
+            if (allTrashed.isNotEmpty()) {
+                Card(
+                    colors = snapCardColors(),
+                    border = snapCardBorder(),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showTrashedFolder = true }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FolderDelete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Trashed",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${allTrashed.size} item${if (allTrashed.size == 1) "" else "s"} • AI data preserved",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = "Open trashed folder",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+
+            // Main Gallery Grid: ONLY active (non-trashed) real screenshot images
+            if (filteredActive.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PhotoLibrary,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.size(34.dp)
+                        )
+                        Text(
+                            text = "No screenshots here",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "Scan your screenshots from Home or Settings to populate your gallery.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 88.dp),
+                    contentPadding = PaddingValues(bottom = 84.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(filtered, key = { it.id }) { shot ->
+                    items(filteredActive, key = { it.id }) { shot ->
                         ScreenshotGalleryCard(
                             screenshot = shot,
                             onClick = { activeDetail = shot }
@@ -132,17 +234,88 @@ fun ScreenshotsScreen(
                 }
             }
         }
+    }
 
-        FloatingActionButton(
-            onClick = onAddPhotosClick,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
-        ) {
-            Icon(Icons.Default.AddPhotoAlternate, contentDescription = "Add Photos")
+    // Trashed Folder Bottom Sheet (clean text/summary cards for trashed screenshots)
+    if (showTrashedFolder) {
+        ModalBottomSheet(onDismissRequest = { showTrashedFolder = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.8f)
+                    .padding(horizontal = 20.dp)
+            ) {
+                Text(
+                    text = "Trashed (${allTrashed.size})",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Image files were moved to Trash, but Gemini's extracted summaries and lists remain saved.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(14.dp))
+
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 32.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(allTrashed, key = { it.id }) { item ->
+                        Card(
+                            colors = snapCardColors(),
+                            border = snapCardBorder(),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showTrashedFolder = false
+                                    activeDetail = item
+                                }
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CategoryBadge(item.category)
+                                    Text(
+                                        text = formatShortDate(item.dateAddedMillis),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = item.summary.ifBlank { item.displayName },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (item.extractedText.isNotBlank()) {
+                                    Text(
+                                        text = item.extractedText.take(120),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
+    // Detail Sheet for any tapped screenshot (active or from Trashed folder)
     activeDetail?.let { shot ->
         ModalBottomSheet(onDismissRequest = { activeDetail = null }) {
             Column(
@@ -186,23 +359,38 @@ fun ScreenshotsScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.DeleteSweep, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Default.Inventory2, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(10.dp))
                             Text(
-                                "Image file was cleaned from storage, but Gemini's extracted notes & lists are preserved.",
-                                style = MaterialTheme.typography.bodySmall
+                                text = "Image was moved to Trash. Extracted notes & lists are preserved.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
                 }
 
                 if (shot.summary.isNotBlank()) {
-                    Text("Gemini Summary", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(shot.summary, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = "Gemini Summary",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = shot.summary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
 
                 if (shot.extractedText.isNotBlank()) {
-                    Text("Extracted Text", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = "Extracted Text",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                     Text(
                         text = shot.extractedText.take(400),
                         style = MaterialTheme.typography.bodySmall,
@@ -241,31 +429,12 @@ private fun ScreenshotGalleryCard(
             .clickable(onClick = onClick)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            if (!screenshot.isFileDeleted) {
-                AsyncImage(
-                    model = screenshot.uriString,
-                    contentDescription = screenshot.displayName,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(Icons.Default.Inventory2, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "File Cleaned\nData Saved",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            AsyncImage(
+                model = screenshot.uriString,
+                contentDescription = screenshot.displayName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
 
             Box(
                 modifier = Modifier

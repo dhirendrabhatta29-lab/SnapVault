@@ -2,6 +2,17 @@
 
 All notable changes to **SnapVault** are documented in this file.
 
+## [1.3.0] - 2026-11-28
+
+### Added
+- **Layered 3-Card Adaptive App Icon**: Updated `ic_launcher_background.xml`, `ic_launcher_foreground.xml`, and `ic_launcher_monochrome.xml` with the 3-card peeled stack launcher icon on a soft `#FFFFFF` to `#F3F7FD` backdrop with Material You monochrome support.
+- **Automatic Saved-Link Syncing**: Scanning screenshots (via Home refresh, pull-to-refresh, Settings **Scan New Screenshots**, **Rescan All Active Items**, or `ScreenshotScanWorker` background auto-scan) now also fetches missing metadata and runs Gemini extraction on unanalyzed saved links in `SnapVaultRepository`.
+- **Gallery Trashed Folder**: Separated trashed screenshots into a dedicated **Trashed** folder card and bottom sheet inside Gallery while keeping all extracted AI summaries, OCR text, movies, lists, and events preserved.
+
+### Changed
+- **Split Content-First Home Layout**: Updated `HomeScreen.kt` so the top ~4/5 showcases a 3-column **Movies** poster grid and the bottom ~1/5 hosts a compact **Lists** dock (`Shopping`, `To-Dos`, `Events`) with an expand-all modal sheet.
+- **Version Bump**: Updated `versionCode` to `3` and `versionName` to `1.3.0`.
+
 ## [1.2.0] - 2026-11-28
 
 ### Changed

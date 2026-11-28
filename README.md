@@ -15,16 +15,16 @@ SnapVault uses the **Google Gemini API** (with selectable Gemini 3.x Flash model
 
 ## Features
 
-### 1. Home — Content-First Movie Library & Unified Lists
-- **Minimal Top Header & Pull-to-Refresh**: Clean `"SnapVault"` header with quick 1-tap refresh and settings icons (plus pull-down-to-refresh via `PullToRefreshBox` to scan new screenshots).
-- **TMDb Movie Library**: Starts right at the top — automatically detects movies and TV shows mentioned in screenshots, imported photos, or shared links, and enriches them with posters (`w500`), ratings, release years, and overviews via the TMDb Search API. Tap any poster for a full details bottom sheet and watched toggle.
-- **Borderless Pill Tabs & Unified Lists**: Switch cleanly between **Shopping**, **To-Dos**, and **Events** populated automatically from both screenshots/photos and shared links (plus quick `+` manual item entry).
+### 1. Home — Content-First Movie Grid & Compact Lists Dock
+- **Minimal Top Header & Pull-to-Refresh**: Clean `"SnapVault"` header with quick 1-tap refresh and settings icons (plus pull-down-to-refresh via `PullToRefreshBox` to scan new screenshots and sync unanalyzed links).
+- **TMDb Movie Poster Grid (Top 4/5)**: Starts right at the top with a 3-column poster grid enriched with ratings, release years, and overviews via the TMDb Search API. Tap any poster for a full details bottom sheet and watched toggle.
+- **Compact Lists Dock & Expand Sheet (Bottom 1/5)**: Switch cleanly between **Shopping**, **To-Dos**, and **Events** populated automatically from both screenshots/photos and shared links, with quick `+` manual entry and an expand-all bottom sheet.
 
-### 2. Gallery — Searchable Visual Vault & Photo Picker Import
+### 2. Gallery — Searchable Visual Vault & Trashed Folder
 - Scans your device's Screenshots folder via `MediaStore` and categorizes items into `Movies`, `Shopping`, `Chats`, `To-Dos`, `Events`, `Links`, and `Other`.
-- **Import Any Photo**: Tap the `+` FAB (or **Add Photos** on Home) to pick up to 20 camera photos, posters, receipts, or downloads via Android's Photo Picker (`PickMultipleVisualMedia`) and immediately analyze them with Gemini + TMDb.
+- **Import Any Photo**: Tap the `+` FAB (or **Import Photos from Device** in Settings) to pick up to 20 camera photos, posters, receipts, or downloads via Android's Photo Picker (`PickMultipleVisualMedia`) and immediately analyze them with Gemini + TMDb.
 - **Full-Text Search**: Search across Gemini summaries, extracted OCR text, tags, and filenames.
-- **Data Persists After Cleanup**: Even after an image is trashed in the Cleaner, its AI summary, OCR text, and extracted items remain accessible.
+- **Dedicated Trashed Folder**: Keeps the main Gallery focused on active non-trashed images while organizing trashed items into a collapsible **Trashed** folder sheet with all AI summaries, OCR text, and extracted items preserved.
 
 ### 3. Tinder-Style Cleaner — Silent Move-to-Trash
 - **Swipe Right** to keep an image in your gallery (with one-tap Undo).
@@ -32,9 +32,10 @@ SnapVault uses the **Google Gemini API** (with selectable Gemini 3.x Flash model
 - **Zero-Popup Silent Trash**: When granted **Media Management** (`MANAGE_MEDIA` on Android 12+) or **All Files Access** (`MANAGE_EXTERNAL_STORAGE` on Android 11+), swipe-left moves images to Trash silently with **no confirmation dialog**. Falls back gracefully to `MediaStore.createTrashRequest` when not granted.
 - **Decoupled Persistence**: Trashing an image updates `isFileDeleted = 1` in Room while keeping all extracted movies, shopping items, to-dos, and calendar events permanently saved.
 
-### 4. Links Vault & Android Share Sheet Integration
+### 4. Links Vault & Automatic Link Sync
 - Registered as an Android Share Sheet target (`ACTION_SEND` for `text/plain` and `image/*`).
 - Share Instagram Reels, TikToks, YouTube videos, X posts, or web articles directly into SnapVault — it fetches OpenGraph metadata, runs Gemini extraction, and adds detected items to your unified data pool.
+- **Unified Sync**: Any unanalyzed or newly saved links are also automatically synced and analyzed whenever you sync screenshots (via Home refresh, pull-to-refresh, **Rescan All**, or `WorkManager` background auto-scan).
 
 ### 5. Device Calendar Integration
 - Dates, deadlines, concerts, releases, and appointments detected by Gemini (with relative date resolution like *"next Friday"*) sync directly to your Android device calendar via `CalendarContract.Events` (or fall back to a pre-filled system calendar intent).
@@ -56,27 +57,27 @@ SnapVault uses the **Google Gemini API** (with selectable Gemini 3.x Flash model
 
 ## Screenshots
 
-| Home                                        | Gallery                                           | Cleaner                                           |
-| :-----------------------------------------: | :-----------------------------------------------: | :-----------------------------------------------: |
-| ![Home Screen](docs/screenshots/home.png)   | ![Gallery Screen](docs/screenshots/gallery.png)   | ![Cleaner Screen](docs/screenshots/cleaner.png)   |
+| Home | Gallery | Cleaner |
+| :---: | :---: | :---: |
+| ![Home Screen](docs/screenshots/home.png) | ![Gallery Screen](docs/screenshots/gallery.png) | ![Cleaner Screen](docs/screenshots/cleaner.png) |
 
-| Links Vault                                   | Settings (API & Models)                             | Settings (Trash, Rescan & Themes)                            |
-| :-------------------------------------------: | :-------------------------------------------------: | :----------------------------------------------------------: |
-| ![Links Screen](docs/screenshots/links.png)   | ![Settings Screen](docs/screenshots/settings.png)   | ![Settings Options](docs/screenshots/settings_options.png)   |
+| Links Vault | Settings (API & Models) | Settings (Trash, Rescan & Themes) |
+| :---: | :---: | :---: |
+| ![Links Screen](docs/screenshots/links.png) | ![Settings Screen](docs/screenshots/settings.png) | ![Settings Options](docs/screenshots/settings_options.png) |
 
 ---
 
 ## Tech Stack & Architecture
 
-| Layer                  | Technology                                                                                                                  |
-| :--------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
-| **UI & Design**        | Jetpack Compose, Material 3, Material Icons Extended, Adaptive Icons (with Monochrome Material You support)                 |
-| **State & Lifecycle**  | `ViewModel`, `StateFlow`, `lifecycle-runtime-compose`, Kotlin Coroutines                                                    |
-| **Local Persistence**  | Room (`2.6.1`) with KSP (`ScreenshotEntity`, `MovieEntity`, `ListItemEntity`, `CalendarEventEntity`, `SavedLinkEntity`)     |
+| Layer | Technology |
+| :--- | :--- |
+| **UI & Design** | Jetpack Compose, Material 3, Material Icons Extended, Adaptive Icons (with Monochrome Material You support) |
+| **State & Lifecycle** | `ViewModel`, `StateFlow`, `lifecycle-runtime-compose`, Kotlin Coroutines |
+| **Local Persistence** | Room (`2.6.1`) with KSP (`ScreenshotEntity`, `MovieEntity`, `ListItemEntity`, `CalendarEventEntity`, `SavedLinkEntity`) |
 | **AI & Metadata APIs** | Retrofit `2.11.0`, OkHttp `4.12.0`, Gson — Google Gemini `v1beta` (`generateContent` + structured JSON schema) & TMDb `/3/` |
-| **Media & Storage**    | Android `MediaStore`, `PickMultipleVisualMedia`, `IS_TRASHED` / `createTrashRequest`, OpenGraph HTML metadata fetcher       |
-| **Background Work**    | AndroidX `WorkManager` (`2.10.0`)                                                                                           |
-| **Image Loading**      | Coil Compose (`2.7.0`)                                                                                                      |
+| **Media & Storage** | Android `MediaStore`, `PickMultipleVisualMedia`, `IS_TRASHED` / `createTrashRequest`, OpenGraph HTML metadata fetcher |
+| **Background Work** | AndroidX `WorkManager` (`2.10.0`) |
+| **Image Loading** | Coil Compose (`2.7.0`) |
 
 ### Project Structure
 
@@ -97,7 +98,7 @@ app/src/main/
 │       ├── theme/                       # Material 3 Expressive, Liquid Glass & Classic themes
 │       └── viewmodel/                   # SnapVaultViewModel & UI state models
 └── res/
-    ├── drawable/                        # 2026 abstract adaptive icon foreground, background & monochrome
+    ├── drawable/                        # Layered 3-card peeled adaptive icon foreground, background & monochrome
     └── mipmap-anydpi-v26/               # Adaptive launcher & round launcher descriptors
 ```
 
@@ -153,7 +154,7 @@ app/src/main/
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) for the full release history, including `v1.2.0` (content-first minimal UI redesign, pull-to-refresh Home, consolidated Settings actions) and `v1.1.0` (2026 adaptive icon, Silent Move-to-Trash, Gemini 3.x selector, and Photo Picker import).
+See [CHANGELOG.md](CHANGELOG.md) for the full release history, including `v1.3.0` (layered 3-card adaptive icon, automatic saved-link syncing, split Home layout, Gallery Trashed folder), `v1.2.0` (content-first minimal UI redesign), and `v1.1.0` (Silent Move-to-Trash, Gemini 3.x selector, and Photo Picker import).
 
 ---
 

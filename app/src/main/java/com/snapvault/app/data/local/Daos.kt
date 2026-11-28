@@ -108,6 +108,9 @@ interface SavedLinkDao {
     @Query("SELECT * FROM saved_links ORDER BY addedAtMillis DESC")
     fun observeAll(): Flow<List<SavedLinkEntity>>
 
+    @Query("SELECT * FROM saved_links WHERE isAnalyzed = 0 ORDER BY addedAtMillis DESC")
+    suspend fun getUnanalyzed(): List<SavedLinkEntity>
+
     @Query("SELECT * FROM saved_links WHERE url = :url LIMIT 1")
     suspend fun findByUrl(url: String): SavedLinkEntity?
 
@@ -116,6 +119,9 @@ interface SavedLinkDao {
 
     @Update
     suspend fun update(link: SavedLinkEntity)
+
+    @Query("UPDATE saved_links SET isAnalyzed = 0")
+    suspend fun resetAllAnalysisStatus()
 
     @Query("DELETE FROM saved_links WHERE id = :id")
     suspend fun deleteById(id: Long)

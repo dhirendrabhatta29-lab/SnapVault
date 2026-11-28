@@ -200,18 +200,25 @@ class SnapVaultRepository(
             return Result.success(0)
         }
 
-        val pending = db.screenshotDao().getUnanalyzed().take(maxToAnalyze)
+        val pendingShots = db.screenshotDao().getUnanalyzed().take(maxToAnalyze)
         var analyzedCount = 0
-        for (shot in pending) {
+        for (shot in pendingShots) {
             if (analyzeScreenshotInternal(shot, geminiKey)) {
                 analyzedCount++
             }
+        }
+
+        val pendingLinks = db.savedLinkDao().getUnanalyzed().take(maxToAnalyze)
+        for (link in pendingLinks) {
+            val synced = runCatching { analyzeSavedLinkInternal(link, geminiKey) }.isSuccess
+            if (synced) analyzedCount++
         }
         analyzedCount
     }
 
     suspend fun rescanAllScreenshots(maxToAnalyze: Int = 50): Result<Int> = runCatching {
         db.screenshotDao().resetAllAnalysisStatus()
+        db.savedLinkDao().resetAllAnalysisStatus()
         syncAndAnalyzeScreenshots(maxToAnalyze).getOrThrow()
     }
 
@@ -309,12 +316,29 @@ class SnapVaultRepository(
         val geminiKey = apiKeyStore.getGeminiApiKey()
         if (geminiKey.isBlank()) return@runCatching initial
 
+        analyzeSavedLinkInternal(initial, geminiKey, rawText)
+    }
+
+    private suspend fun analyzeSavedLinkInternal(
+        link: SavedLinkEntity,
+        geminiKey: String,
+        rawText: String = ""
+    ): SavedLinkEntity {
+        val refreshedPreview = if (link.thumbnailUrl.isNullOrBlank() || link.description.isBlank()) {
+            runCatching { linkFetcher.fetchMetadata(link.url, rawText) }.getOrNull()
+        } else {
+            null
+        }
+        val title = refreshedPreview?.title?.takeIf { it.isNotBlank() } ?: link.title
+        val description = refreshedPreview?.description?.takeIf { it.isNotBlank() } ?: link.description
+        val thumbnailUrl = refreshedPreview?.thumbnailUrl ?: link.thumbnailUrl
+
         val contextText = buildString {
-            appendLine("Platform: ${preview.platform}")
-            appendLine("URL: ${preview.url}")
-            appendLine("Title: ${preview.title}")
-            if (preview.description.isNotBlank()) appendLine("Description: ${preview.description}")
-            if (rawText.isNotBlank() && rawText != preview.url) appendLine("Shared text: $rawText")
+            appendLine("Platform: ${link.platform}")
+            appendLine("URL: ${link.url}")
+            appendLine("Title: $title")
+            if (description.isNotBlank()) appendLine("Description: $description")
+            if (rawText.isNotBlank() && rawText != link.url) appendLine("Shared text: $rawText")
         }
 
         val extracted = callGeminiTextOnly(geminiKey, contextText)
@@ -325,7 +349,10 @@ class SnapVaultRepository(
             extracted.calendarEvents.forEach { add("Event: ${it.title}") }
         }
 
-        val updated = initial.copy(
+        val updated = link.copy(
+            title = title,
+            description = description,
+            thumbnailUrl = thumbnailUrl,
             category = extracted.category,
             aiSummary = extracted.summary,
             extractedHighlightsCsv = highlights.joinToString(" • "),
@@ -337,7 +364,7 @@ class SnapVaultRepository(
             sourceType = "LINK",
             sourceLabel = updated.title
         )
-        updated
+        return updated
     }
 
     private suspend fun analyzeScreenshotInternal(shot: ScreenshotEntity, geminiKey: String): Boolean {

@@ -193,16 +193,16 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
     fun scanAndAnalyzeScreenshots() {
         if (_uiState.value.isScanning) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isScanning = true, statusMessage = "Scanning screenshots with Gemini...") }
+            _uiState.update { it.copy(isScanning = true, statusMessage = "Syncing screenshots & links...") }
             val result = repo.syncAndAnalyzeScreenshots()
             result.fold(
                 onSuccess = { count ->
                     val activeModel = repo.apiKeyStore.getGeminiModel()
                     val msg = when {
                         repo.apiKeyStore.getGeminiApiKey().isBlank() ->
-                            "Gallery synced. Open Settings to add & verify your Gemini API key."
-                        count == 0 -> "Screenshots synced. Everything is up to date!"
-                        else -> "Analyzed $count screenshot${if (count == 1) "" else "s"} using $activeModel."
+                            "Gallery & links synced. Open Settings to add & verify your Gemini API key."
+                        count == 0 -> "Screenshots & links synced. Everything is up to date!"
+                        else -> "Analyzed $count item${if (count == 1) "" else "s"} using $activeModel."
                     }
                     _uiState.update {
                         it.copy(

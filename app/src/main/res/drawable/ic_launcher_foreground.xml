@@ -3,92 +3,80 @@
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
+    android:viewportWidth="512"
+    android:viewportHeight="512">
 
-    <!-- Central soft luminous aura -->
-    <path android:pathData="M54,54m-15,0a15,15 0,1 1,30 0a15,15 0,1 1,-30 0">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="54"
-                android:centerY="54"
-                android:gradientRadius="15"
-                android:type="radial">
-                <item
-                    android:color="#5538BDF8"
-                    android:offset="0.0" />
-                <item
-                    android:color="#0038BDF8"
-                    android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
+    <group
+        android:pivotX="256"
+        android:pivotY="256"
+        android:scaleX="0.69"
+        android:scaleY="0.69">
+        <group android:translateX="-12">
+            <!-- Card 1 (Back): Deep royal cobalt to indigo -->
+            <path android:pathData="M126,184 C126,168 134,156 148,148 L226,103 C240,95 254,103 254,119 L254,246 C254,262 246,274 232,282 L154,327 C140,335 126,327 126,311 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:startX="145.2"
+                        android:startY="323.0"
+                        android:endX="234.8"
+                        android:endY="107.0"
+                        android:type="linear">
+                        <item
+                            android:color="#FF0C266B"
+                            android:offset="0.0" />
+                        <item
+                            android:color="#FF1E44A8"
+                            android:offset="0.55" />
+                        <item
+                            android:color="#FF3C63D8"
+                            android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
 
-    <!-- Upper abstract fluid glass ribbon (iridescent pearl-violet-cyan) -->
-    <path android:pathData="M30,52 C29,34 45,27 64,31 C74,33 79,40 77,46 C75,51 69,50 65,46 C56,39 43,42 40,53 C38,57 31,57 30,52 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="77"
-                android:endY="48"
-                android:startX="30"
-                android:startY="32"
-                android:type="linear">
-                <item
-                    android:color="#FFFFFFFF"
-                    android:offset="0.0" />
-                <item
-                    android:color="#FFE0E7FF"
-                    android:offset="0.52" />
-                <item
-                    android:color="#FF7DD3FC"
-                    android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
+            <!-- Card 2 (Middle): Vibrant azure blue -->
+            <path android:pathData="M186,216 C186,200 194,188 208,180 L286,135 C300,127 314,135 314,151 L314,278 C314,294 306,306 292,314 L214,359 C200,367 186,359 186,343 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:startX="198.8"
+                        android:startY="355.0"
+                        android:endX="301.2"
+                        android:endY="139.0"
+                        android:type="linear">
+                        <item
+                            android:color="#FF1765E8"
+                            android:offset="0.0" />
+                        <item
+                            android:color="#FF3685FF"
+                            android:offset="0.55" />
+                        <item
+                            android:color="#FF6BB0FF"
+                            android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
 
-    <!-- Lower abstract fluid glass ribbon (mirror symmetry, mint-cyan-coral) -->
-    <path android:pathData="M78,56 C79,74 63,81 44,77 C34,75 29,68 31,62 C33,57 39,58 43,62 C52,69 65,66 68,55 C70,51 77,51 78,56 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="31"
-                android:endY="62"
-                android:startX="78"
-                android:startY="76"
-                android:type="linear">
-                <item
-                    android:color="#FF6EE7B7"
-                    android:offset="0.0" />
-                <item
-                    android:color="#FF38BDF8"
-                    android:offset="0.48" />
-                <item
-                    android:color="#FFF472B6"
-                    android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Specular liquid-glass inner highlight arc on upper ribbon -->
-    <path
-        android:fillColor="#4DFFFFFF"
-        android:pathData="M33,49 C33,37 46,30 63,33 C70,34 74,38 74,42 C70,37 55,34 42,39 C36,41 34,45 33,49 Z" />
-
-    <!-- Floating central 4-point AI prism spark -->
-    <path android:pathData="M54,45.5 Q54,54 62.5,54 Q54,54 54,62.5 Q54,54 45.5,54 Q54,54 54,45.5 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="62.5"
-                android:endY="62.5"
-                android:startX="45.5"
-                android:startY="45.5"
-                android:type="linear">
-                <item
-                    android:color="#FFFFFFFF"
-                    android:offset="0.0" />
-                <item
-                    android:color="#FFA5F3FC"
-                    android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
+            <!-- Card 3 (Front curled sheet): Translucent frosty ice-blue -->
+            <path android:pathData="M248,250 C248,234 256,222 270,214 L346,170 C360,162 374,170 374,186 L374,248 C374,282 384,306 402,326 C412,337 408,352 394,360 L316,405 C302,413 288,409 278,396 C258,370 248,340 248,304 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:startX="272.6"
+                        android:startY="387.9"
+                        android:endX="387.4"
+                        android:endY="187.1"
+                        android:type="linear">
+                        <item
+                            android:color="#E676B4FF"
+                            android:offset="0.0" />
+                        <item
+                            android:color="#E09ACBFF"
+                            android:offset="0.55" />
+                        <item
+                            android:color="#DBC2E2FF"
+                            android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+    </group>
 </vector>
