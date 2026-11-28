@@ -2,6 +2,28 @@
 
 All notable changes to **SnapVault** are documented in this file.
 
+## [2.0.0] - 2026-11-28
+
+### Added
+- **Series & Anime Library Enrichment**:
+  - Integrated keyless **AniList GraphQL API** (`AniListApiService`) for anime metadata (cover art, banners, episode count, studio, rating, AniList URL) with automatic **TMDb TV** fallback.
+  - Extended `TmdbApiService` with `/3/search/tv`, `/3/tv/{id}`, and `/3/movie/{id}` details for genres, runtime/seasons/episodes, status, taglines, and external links.
+  - Updated `GeminiApiService` structured extraction schema to classify `MOVIE`, `SERIES`, and `ANIME`, and added Room database `MIGRATION_1_2` (`version = 2`).
+- **Library Filter Pills & Full-Screen Shared-Element Media Detail**:
+  - Added `All`, `Movies`, `Series`, and `Anime` filter pills on `HomeScreen`, kept **Watch Next** strictly unwatched (`!isWatched`), and sorted the library grid alphabetically.
+  - Added `MediaDetailScreen` with `SharedTransitionLayout` expand/shrink poster transition, backdrop header, metadata chips, external TMDb/AniList link, watched toggle, delete action, and pull-down-to-dismiss gesture.
+- **Custom Folders to Scan**: Added `MediaStoreScanner.listDeviceImageFolders()` and selectable folder chips in `SettingsScreen` so users can choose which device folders are scanned (`Screenshots`, `Pictures`, `Download`, `DCIM`, etc.).
+- **Deep Reel, TikTok & YouTube Link Inspection**:
+  - Added `ReelWebViewExtractor` with **TikTok & YouTube oEmbed** (including `resolveFinalUrl()` for `vt.tiktok.com` / `vm.tiktok.com` mobile short links) and an offscreen `WebView` DOM + visual JPEG snapshot extractor for Instagram Reels.
+  - Updated `SnapVaultRepository` to send extracted link frames + captions multimodally to Gemini.
+  - Added an optional **Sign in to Instagram (for Reels)** WebView dialog in `SettingsScreen` and a **Built-in Keyless APIs** status row.
+- **Reliable Background Auto-Scan & Diagnostics**:
+  - Upgraded `ScreenshotScanWorker` with `MediaStore` `ContentUriTrigger` instant watcher (`armMediaWatcher`), periodic fallback, `runNow()` test trigger, Android 14+ `READ_MEDIA_VISUAL_USER_SELECTED` permission check, and sync telemetry in `SettingsScreen` (Last Sync status, **Test Sync Now**, and **Battery Settings** shortcut).
+- **Immersive Unobstructed Cleaner UI**: Redesigned `CleanerScreen` with full-height `ContentScale.Fit` photo viewing, directional edge glow, spring drag physics, haptic feedback, and a top-right info peek sheet.
+
+### Changed
+- **Version Bump**: Updated `versionCode` to `5` and `versionName` to `"2.0.0"`.
+
 ## [1.4.0] - 2026-11-28
 
 ### Added

@@ -1,5 +1,12 @@
 package com.snapvault.app.ui.screens
 
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.provider.Settings
+import android.webkit.CookieManager
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,8 +33,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.snapvault.app.data.local.AppDarkMode
 import com.snapvault.app.data.local.AppThemeStyle
+import com.snapvault.app.ui.components.formatDateTime
 import com.snapvault.app.ui.components.openAllFilesAccessSettings
 import com.snapvault.app.ui.components.openManageMediaSettings
 import com.snapvault.app.ui.components.rememberSilentTrashAccessState
@@ -60,25 +72,37 @@ fun SettingsScreen(
     themeStyle: AppThemeStyle,
     darkMode: AppDarkMode,
     isScanning: Boolean,
+    scanFolders: Set<String>,
+    availableFolders: List<String>,
+    lastBackgroundSyncMillis: Long,
+    lastBackgroundSyncStatus: String,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onScanNew: () -> Unit,
     onImportPhotos: () -> Unit,
     onRescanAll: () -> Unit,
+    onLoadFolders: () -> Unit,
+    onToggleScanFolder: (String) -> Unit,
     onVerifyGemini: (String) -> Unit,
     onSelectGeminiModel: (String) -> Unit,
     onVerifyTmdb: (String) -> Unit,
     onUpdateAutoScan: (Boolean, Long) -> Unit,
+    onTestBackgroundSync: () -> Unit,
     onSelectThemeStyle: (AppThemeStyle) -> Unit,
     onSelectDarkMode: (AppDarkMode) -> Unit
 ) {
     val context = LocalContext.current
     val trashAccess = rememberSilentTrashAccessState()
 
+    LaunchedEffect(Unit) {
+        onLoadFolders()
+    }
+
     var geminiKey by remember { mutableStateOf(initialGeminiKey) }
     var tmdbKey by remember { mutableStateOf(initialTmdbKey) }
     var showGeminiKey by remember { mutableStateOf(false) }
     var showTmdbKey by remember { mutableStateOf(false) }
+    var showInstagramLoginDialog by remember { mutableStateOf(false) }
 
     val isPreset = remember(selectedGeminiModel) {
         GEMINI_MODEL_PRESETS.any { it.id == selectedGeminiModel }
@@ -175,6 +199,72 @@ fun SettingsScreen(
                             enabled = !isScanning,
                             onClick = { showRescanDialog = true }
                         )
+
+                        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+
+                        SettingsActionRow(
+                            icon = Icons.AutoMirrored.Filled.Login,
+                            title = "Sign in to Instagram (for Reels)",
+                            subtitle = "Optional one-time login so shared Reels can read full captions & frames",
+                            onClick = { showInstagramLoginDialog = true }
+                        )
+                    }
+                }
+            }
+
+            // --- 1b. FOLDERS TO SCAN ---
+            item {
+                SectionHeader(title = "Folders to Scan")
+                Card(
+                    colors = snapCardColors(),
+                    border = snapCardBorder(),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Selected: ${scanFolders.size} folder${if (scanFolders.size == 1) "" else "s"}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(
+                                onClick = onLoadFolders,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text("Refresh Folders", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            availableFolders.forEach { folder ->
+                                val selected = folder in scanFolders
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onToggleScanFolder(folder) },
+                                    leadingIcon = if (selected) {
+                                        {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    label = { Text(folder, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -386,6 +476,39 @@ fun SettingsScreen(
                                 }
                             }
                         }
+
+                        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = "Built-in Keyless APIs",
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "AniList (Anime), TMDb TV (Series), and TikTok / YouTube oEmbed are active with no extra keys required.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Surface(
+                                color = KeepGreen.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Text(
+                                    text = "Active",
+                                    color = KeepGreen,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -588,12 +711,66 @@ fun SettingsScreen(
                                 }
                             }
                         }
+
+                        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+
+                        val syncLabel = if (lastBackgroundSyncMillis > 0L) {
+                            "Last sync: ${formatDateTime(lastBackgroundSyncMillis)} • $lastBackgroundSyncStatus"
+                        } else {
+                            "Last sync: $lastBackgroundSyncStatus"
+                        }
+                        Text(
+                            text = syncLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = onTestBackgroundSync,
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Test Sync Now", maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                        )
+                                    }
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.BatterySaver, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Battery Settings", maxLines = 1)
+                            }
+                        }
                     }
                 }
             }
 
             item { Spacer(Modifier.height(24.dp)) }
         }
+    }
+
+    if (showInstagramLoginDialog) {
+        InstagramLoginDialog(
+            onDismiss = {
+                CookieManager.getInstance().flush()
+                showInstagramLoginDialog = false
+            }
+        )
     }
 
     if (showRescanDialog) {
@@ -912,3 +1089,62 @@ private fun ThemeStyleOptionCard(
 }
 
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+@SuppressLint("SetJavaScriptEnabled")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InstagramLoginDialog(onDismiss: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "Sign in to Instagram",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Default.Close, contentDescription = "Close")
+                        }
+                    },
+                    actions = {
+                        TextButton(onClick = onDismiss) {
+                            Text("Done", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                )
+                AndroidView(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            val cookieManager = CookieManager.getInstance()
+                            cookieManager.setAcceptCookie(true)
+                            cookieManager.setAcceptThirdPartyCookies(this, true)
+                            settings.apply {
+                                javaScriptEnabled = true
+                                domStorageEnabled = true
+                                cacheMode = WebSettings.LOAD_DEFAULT
+                            }
+                            webViewClient = WebViewClient()
+                            loadUrl("https://www.instagram.com/accounts/login/")
+                        }
+                    }
+                )
+            }
+        }
+    }
+}

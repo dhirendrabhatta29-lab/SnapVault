@@ -119,6 +119,23 @@ class ApiKeyStore(context: Context) {
         prefs.edit().putString(KEY_DARK_MODE, mode.id).apply()
     }
 
+    fun getScanFolders(): Set<String> =
+        prefs.getStringSet(KEY_SCAN_FOLDERS, setOf("Screenshots"))?.toSet()
+            ?.takeIf { it.isNotEmpty() } ?: setOf("Screenshots")
+
+    fun setScanFolders(folders: Set<String>) {
+        prefs.edit().putStringSet(KEY_SCAN_FOLDERS, folders.ifEmpty { setOf("Screenshots") }).apply()
+    }
+
+    fun getLastBackgroundSyncMillis(): Long = prefs.getLong(KEY_LAST_BG_SYNC_MILLIS, 0L)
+    fun getLastBackgroundSyncStatus(): String = prefs.getString(KEY_LAST_BG_SYNC_STATUS, "Never run yet").orEmpty()
+    fun recordBackgroundSync(status: String) {
+        prefs.edit()
+            .putLong(KEY_LAST_BG_SYNC_MILLIS, System.currentTimeMillis())
+            .putString(KEY_LAST_BG_SYNC_STATUS, status)
+            .apply()
+    }
+
     companion object {
         const val DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
@@ -131,5 +148,8 @@ class ApiKeyStore(context: Context) {
         private const val KEY_AUTO_SCAN_INTERVAL_MIN = "auto_scan_interval_minutes"
         private const val KEY_THEME_STYLE = "theme_style"
         private const val KEY_DARK_MODE = "dark_mode"
+        private const val KEY_SCAN_FOLDERS = "scan_folders"
+        private const val KEY_LAST_BG_SYNC_MILLIS = "last_bg_sync_millis"
+        private const val KEY_LAST_BG_SYNC_STATUS = "last_bg_sync_status"
     }
 }

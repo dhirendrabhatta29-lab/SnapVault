@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkManager
 import com.snapvault.app.data.local.*
 import com.snapvault.app.data.repository.SnapVaultRepository
 import com.snapvault.app.data.worker.AutoScanScheduler
@@ -43,7 +44,11 @@ data class SnapVaultUiState(
     val autoScanIntervalMinutes: Long = 60L,
     val themeStyle: AppThemeStyle = AppThemeStyle.MATERIAL_EXPRESSIVE,
     val darkMode: AppDarkMode = AppDarkMode.SYSTEM,
-    val syncingLinkId: Long? = null
+    val syncingLinkId: Long? = null,
+    val scanFolders: Set<String> = setOf("Screenshots"),
+    val availableFolders: List<String> = listOf("Screenshots"),
+    val lastBackgroundSyncMillis: Long = 0L,
+    val lastBackgroundSyncStatus: String = "Never run yet"
 )
 
 class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
@@ -93,8 +98,67 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
             autoScanEnabled = repo.apiKeyStore.isAutoScanEnabled(),
             autoScanIntervalMinutes = repo.apiKeyStore.getAutoScanIntervalMinutes(),
             themeStyle = repo.apiKeyStore.getThemeStyle(),
-            darkMode = repo.apiKeyStore.getDarkMode()
+            darkMode = repo.apiKeyStore.getDarkMode(),
+            scanFolders = repo.apiKeyStore.getScanFolders(),
+            availableFolders = repo.apiKeyStore.getScanFolders().toList().sorted(),
+            lastBackgroundSyncMillis = repo.apiKeyStore.getLastBackgroundSyncMillis(),
+            lastBackgroundSyncStatus = repo.apiKeyStore.getLastBackgroundSyncStatus()
         )
+    }
+
+    fun refreshDeviceFolders() {
+        viewModelScope.launch {
+            val folders = repo.listDeviceImageFolders()
+            val saved = repo.apiKeyStore.getScanFolders()
+            _uiState.update {
+                it.copy(
+                    availableFolders = (folders + saved).distinct().sorted(),
+                    scanFolders = saved
+                )
+            }
+        }
+    }
+
+    fun toggleScanFolder(folder: String) {
+        val current = _uiState.value.scanFolders.toMutableSet()
+        if (folder in current) {
+            if (current.size <= 1) {
+                _uiState.update { it.copy(statusMessage = "Keep at least one folder selected.") }
+                return
+            }
+            current.remove(folder)
+        } else {
+            current.add(folder)
+        }
+        repo.apiKeyStore.setScanFolders(current)
+        _uiState.update { it.copy(scanFolders = current) }
+    }
+
+    fun refreshBackgroundSyncInfo() {
+        _uiState.update {
+            it.copy(
+                lastBackgroundSyncMillis = repo.apiKeyStore.getLastBackgroundSyncMillis(),
+                lastBackgroundSyncStatus = repo.apiKeyStore.getLastBackgroundSyncStatus()
+            )
+        }
+    }
+
+    fun testBackgroundSyncNow(context: Context) {
+        AutoScanScheduler.runNow(context)
+        _uiState.update { it.copy(statusMessage = "Background sync triggered via WorkManager...") }
+        viewModelScope.launch {
+            val wm = WorkManager.getInstance(context.applicationContext)
+            wm.getWorkInfosForUniqueWorkFlow("snapvault_one_off_test_scan")
+                .takeWhile { infos ->
+                    val state = infos.firstOrNull()?.state
+                    state == null || !state.isFinished
+                }
+                .collect()
+            refreshBackgroundSyncInfo()
+            _uiState.update {
+                it.copy(statusMessage = "Background sync: ${repo.apiKeyStore.getLastBackgroundSyncStatus()}")
+            }
+        }
     }
 
     fun getGeminiApiKey(): String = repo.apiKeyStore.getGeminiApiKey()

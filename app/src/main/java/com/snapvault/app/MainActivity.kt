@@ -216,6 +216,9 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
     }
 
     if (showSettingsPage) {
+        LaunchedEffect(Unit) {
+            viewModel.refreshBackgroundSyncInfo()
+        }
         SettingsScreen(
             initialGeminiKey = viewModel.getGeminiApiKey(),
             initialTmdbKey = viewModel.getTmdbApiKey(),
@@ -227,15 +230,22 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
             themeStyle = uiState.themeStyle,
             darkMode = uiState.darkMode,
             isScanning = uiState.isScanning,
+            scanFolders = uiState.scanFolders,
+            availableFolders = uiState.availableFolders,
+            lastBackgroundSyncMillis = uiState.lastBackgroundSyncMillis,
+            lastBackgroundSyncStatus = uiState.lastBackgroundSyncStatus,
             snackbarHostState = snackbarHostState,
             onBack = { showSettingsPage = false },
             onScanNew = ::requestPermissionsAndScan,
             onImportPhotos = ::openPhotoPicker,
             onRescanAll = viewModel::rescanAllScreenshots,
+            onLoadFolders = viewModel::refreshDeviceFolders,
+            onToggleScanFolder = viewModel::toggleScanFolder,
             onVerifyGemini = viewModel::verifyAndSaveGeminiKey,
             onSelectGeminiModel = viewModel::selectGeminiModel,
             onVerifyTmdb = viewModel::verifyAndSaveTmdbKey,
             onUpdateAutoScan = { enabled, mins -> viewModel.updateAutoScan(context, enabled, mins) },
+            onTestBackgroundSync = { viewModel.testBackgroundSyncNow(context) },
             onSelectThemeStyle = viewModel::setThemeStyle,
             onSelectDarkMode = viewModel::setDarkMode
         )

@@ -4,17 +4,13 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import androidx.work.*
 import com.snapvault.app.SnapVaultApp
 import com.snapvault.app.data.local.ApiKeyStore
 import java.util.concurrent.TimeUnit
 
-/**
- * Periodically scans the device Screenshots folder in the background, runs Gemini
- * extraction + TMDb movie enrichment, and updates the local Room database so new
- * movies, lists, and events are ready next time you open SnapVault.
- */
 class ScreenshotScanWorker(
     appContext: Context,
     workerParams: WorkerParameters
@@ -25,12 +21,29 @@ class ScreenshotScanWorker(
         val repo = app.repository
 
         if (!repo.apiKeyStore.isAutoScanEnabled()) return Result.success()
-        if (repo.apiKeyStore.getGeminiApiKey().isBlank()) return Result.success()
-        if (!hasMediaPermission(applicationContext)) return Result.success()
+        if (repo.apiKeyStore.getGeminiApiKey().isBlank()) {
+            repo.apiKeyStore.recordBackgroundSync("Skipped (no Gemini key)")
+            return Result.success()
+        }
+        if (!hasMediaPermission(applicationContext)) {
+            repo.apiKeyStore.recordBackgroundSync("Skipped (no media permission)")
+            return Result.success()
+        }
 
-        return repo.syncAndAnalyzeScreenshots(maxToAnalyze = 10).fold(
-            onSuccess = { Result.success() },
-            onFailure = { if (runAttemptCount < 3) Result.retry() else Result.failure() }
+        val outcome = repo.syncAndAnalyzeScreenshots(maxToAnalyze = 10)
+        return outcome.fold(
+            onSuccess = { count ->
+                repo.apiKeyStore.recordBackgroundSync(
+                    if (count > 0) "Synced $count new item(s)" else "Up to date"
+                )
+                // Re-arm the instant MediaStore watcher for future screenshots
+                AutoScanScheduler.armMediaWatcher(applicationContext)
+                Result.success()
+            },
+            onFailure = { err ->
+                repo.apiKeyStore.recordBackgroundSync("Error: ${err.localizedMessage ?: "Retry"}")
+                if (runAttemptCount < 3) Result.retry() else Result.failure()
+            }
         )
     }
 
@@ -40,46 +53,67 @@ class ScreenshotScanWorker(
         } else {
             Manifest.permission.READ_EXTERNAL_STORAGE
         }
-        return ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
+        val fullGranted = ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
+        val partialGranted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
+        return fullGranted || partialGranted
     }
 }
 
 object AutoScanScheduler {
-    private const val UNIQUE_WORK_NAME = "snapvault_periodic_screenshot_scan"
+    private const val PERIODIC_WORK = "snapvault_periodic_screenshot_scan"
+    private const val WATCHER_WORK = "snapvault_mediastore_watcher"
+    private const val ONE_OFF_WORK = "snapvault_one_off_test_scan"
 
     fun syncWithPreferences(context: Context, store: ApiKeyStore) {
-        updateSchedule(
-            context = context,
-            enabled = store.isAutoScanEnabled(),
-            intervalMinutes = store.getAutoScanIntervalMinutes()
-        )
+        updateSchedule(context, store.isAutoScanEnabled(), store.getAutoScanIntervalMinutes())
     }
 
     fun updateSchedule(context: Context, enabled: Boolean, intervalMinutes: Long) {
-        val workManager = WorkManager.getInstance(context.applicationContext)
+        val wm = WorkManager.getInstance(context.applicationContext)
         if (!enabled) {
-            workManager.cancelUniqueWork(UNIQUE_WORK_NAME)
+            wm.cancelUniqueWork(PERIODIC_WORK)
+            wm.cancelUniqueWork(WATCHER_WORK)
             return
         }
 
-        val safeMinutes = intervalMinutes.coerceAtLeast(15L)
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
-            .setRequiresBatteryNotLow(true)
             .build()
 
-        val request = PeriodicWorkRequestBuilder<ScreenshotScanWorker>(
-            safeMinutes,
+        val periodic = PeriodicWorkRequestBuilder<ScreenshotScanWorker>(
+            intervalMinutes.coerceAtLeast(15L),
             TimeUnit.MINUTES
         )
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.MINUTES)
             .build()
 
-        workManager.enqueueUniquePeriodicWork(
-            UNIQUE_WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            request
-        )
+        wm.enqueueUniquePeriodicWork(PERIODIC_WORK, ExistingPeriodicWorkPolicy.UPDATE, periodic)
+        armMediaWatcher(context)
+    }
+
+    fun armMediaWatcher(context: Context) {
+        val wm = WorkManager.getInstance(context.applicationContext)
+        val watcherConstraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .addContentUriTrigger(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true)
+            .setTriggerContentUpdateDelay(5, TimeUnit.SECONDS)
+            .setTriggerContentMaxDelay(30, TimeUnit.SECONDS)
+            .build()
+
+        val watcher = OneTimeWorkRequestBuilder<ScreenshotScanWorker>()
+            .setConstraints(watcherConstraints)
+            .build()
+
+        wm.enqueueUniqueWork(WATCHER_WORK, ExistingWorkPolicy.REPLACE, watcher)
+    }
+
+    fun runNow(context: Context) {
+        val wm = WorkManager.getInstance(context.applicationContext)
+        val req = OneTimeWorkRequestBuilder<ScreenshotScanWorker>()
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .build()
+        wm.enqueueUniqueWork(ONE_OFF_WORK, ExistingWorkPolicy.REPLACE, req)
     }
 }

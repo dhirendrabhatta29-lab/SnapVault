@@ -29,7 +29,30 @@ data class DeviceScreenshot(
  */
 class MediaStoreScanner(private val context: Context) {
 
-    suspend fun scanScreenshots(limit: Int = 80): List<DeviceScreenshot> = withContext(Dispatchers.IO) {
+    suspend fun listDeviceImageFolders(): List<String> = withContext(Dispatchers.IO) {
+        val folders = linkedSetOf("Screenshots")
+        val projection = arrayOf(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
+        runCatching {
+            context.contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                null,
+                null,
+                "${MediaStore.Images.Media.DATE_ADDED} DESC"
+            )?.use { cursor ->
+                val col = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
+                while (cursor.moveToNext()) {
+                    cursor.getString(col)?.takeIf { it.isNotBlank() }?.let { folders += it }
+                }
+            }
+        }
+        folders.toList().sorted()
+    }
+
+    suspend fun scanScreenshots(
+        selectedFolders: Set<String> = setOf("Screenshots"),
+        limit: Int = 80
+    ): List<DeviceScreenshot> = withContext(Dispatchers.IO) {
         val results = mutableListOf<DeviceScreenshot>()
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
@@ -39,8 +62,14 @@ class MediaStoreScanner(private val context: Context) {
             MediaStore.Images.Media.RELATIVE_PATH
         )
 
-        val selection = "${MediaStore.Images.Media.BUCKET_DISPLAY_NAME} LIKE ? OR ${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?"
-        val selectionArgs = arrayOf("%Screenshot%", "%Screenshot%")
+        val folders = selectedFolders.ifEmpty { setOf("Screenshots") }.toList()
+        val placeholders = folders.joinToString(",") { "?" }
+        val selection = if ("Screenshots" in folders) {
+            "(${MediaStore.Images.Media.BUCKET_DISPLAY_NAME} IN ($placeholders) OR ${MediaStore.Images.Media.RELATIVE_PATH} LIKE '%Screenshot%')"
+        } else {
+            "${MediaStore.Images.Media.BUCKET_DISPLAY_NAME} IN ($placeholders)"
+        }
+        val selectionArgs = folders.toTypedArray()
         val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC"
 
         runCatching {
