@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.snapvault.app.data.local.AppThemeStyle
+import com.snapvault.app.data.repository.ShareShortcutHelper
 import com.snapvault.app.ui.screens.*
 import com.snapvault.app.ui.theme.*
 import com.snapvault.app.ui.viewmodel.SnapVaultViewModel
@@ -99,9 +100,10 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIncomingShareIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_SEND) return
+        ShareShortcutHelper.publishDirectShareShortcut(this)
         val type = intent.type ?: return
         when {
-            type == "text/plain" -> {
+            type.startsWith("text/") -> {
                 val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
                 if (sharedText.isNotBlank()) {
                     viewModel.ingestSharedLink(sharedText)
@@ -116,6 +118,12 @@ class MainActivity : ComponentActivity() {
                 }
                 if (uri != null) {
                     viewModel.ingestSharedImage(uri)
+                }
+            }
+            type.startsWith("video/") -> {
+                val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+                if (sharedText.isNotBlank()) {
+                    viewModel.ingestSharedLink(sharedText)
                 }
             }
         }
@@ -341,7 +349,9 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
                 NavTab.LINKS -> LinksScreen(
                     links = savedLinks,
                     onAddLink = viewModel::ingestSharedLink,
-                    onDeleteLink = viewModel::deleteLink
+                    onDeleteLink = viewModel::deleteLink,
+                    onSyncLink = viewModel::syncLink,
+                    syncingLinkId = uiState.syncingLinkId
                 )
             }
         }

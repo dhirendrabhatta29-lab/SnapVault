@@ -17,7 +17,7 @@ SnapVault uses the **Google Gemini API** (with selectable Gemini 3.x Flash model
 
 ### 1. Home — Content-First Movie Grid & Compact Lists Dock
 - **Minimal Top Header & Pull-to-Refresh**: Clean `"SnapVault"` header with quick 1-tap refresh and settings icons (plus pull-down-to-refresh via `PullToRefreshBox` to scan new screenshots and sync unanalyzed links).
-- **TMDb Movie Poster Grid (Top 4/5)**: Starts right at the top with a 3-column poster grid enriched with ratings, release years, and overviews via the TMDb Search API. Tap any poster for a full details bottom sheet and watched toggle.
+- **Watch Next Spotlight & TMDb Movie Grid (Top 4/5)**: Opens with a shuffling **Watch Next** featured hero poster carousel above the 3-column **All Movies** grid, enriched with posters, ratings, release years, and overviews via the TMDb Search API. Tap any poster for a full details bottom sheet and watched toggle.
 - **Compact Lists Dock & Expand Sheet (Bottom 1/5)**: Switch cleanly between **Shopping**, **To-Dos**, and **Events** populated automatically from both screenshots/photos and shared links, with quick `+` manual entry and an expand-all bottom sheet.
 
 ### 2. Gallery — Searchable Visual Vault & Trashed Folder
@@ -32,10 +32,10 @@ SnapVault uses the **Google Gemini API** (with selectable Gemini 3.x Flash model
 - **Zero-Popup Silent Trash**: When granted **Media Management** (`MANAGE_MEDIA` on Android 12+) or **All Files Access** (`MANAGE_EXTERNAL_STORAGE` on Android 11+), swipe-left moves images to Trash silently with **no confirmation dialog**. Falls back gracefully to `MediaStore.createTrashRequest` when not granted.
 - **Decoupled Persistence**: Trashing an image updates `isFileDeleted = 1` in Room while keeping all extracted movies, shopping items, to-dos, and calendar events permanently saved.
 
-### 4. Links Vault & Automatic Link Sync
-- Registered as an Android Share Sheet target (`ACTION_SEND` for `text/plain` and `image/*`).
+### 4. Links Vault, Direct Share & Per-Link Sync
+- Registered as an Android **Direct Share** target (`ACTION_SEND` for `text/*`, `image/*`, and `video/*` via `shortcuts.xml` + `ShortcutManagerCompat`) so **Save to SnapVault** appears in the top Sharesheet row.
 - Share Instagram Reels, TikToks, YouTube videos, X posts, or web articles directly into SnapVault — it fetches OpenGraph metadata, runs Gemini extraction, and adds detected items to your unified data pool.
-- **Unified Sync**: Any unanalyzed or newly saved links are also automatically synced and analyzed whenever you sync screenshots (via Home refresh, pull-to-refresh, **Rescan All**, or `WorkManager` background auto-scan).
+- **Per-Link Sync Now & Unified Sync**: Tap **Sync Now** / **Analyze Now** on any link card to re-fetch metadata and run Gemini extraction on demand, or let any unanalyzed links sync automatically whenever you scan screenshots or run `WorkManager` background auto-scan.
 
 ### 5. Device Calendar Integration
 - Dates, deadlines, concerts, releases, and appointments detected by Gemini (with relative date resolution like *"next Friday"*) sync directly to your Android device calendar via `CalendarContract.Events` (or fall back to a pre-filled system calendar intent).
@@ -154,7 +154,7 @@ app/src/main/
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) for the full release history, including `v1.3.0` (layered 3-card adaptive icon, automatic saved-link syncing, split Home layout, Gallery Trashed folder), `v1.2.0` (content-first minimal UI redesign), and `v1.1.0` (Silent Move-to-Trash, Gemini 3.x selector, and Photo Picker import).
+See [CHANGELOG.md](CHANGELOG.md) for the full release history, including `v1.4.0` (Direct Share priority shortcut, per-link Sync Now, Watch Next spotlight carousel), `v1.3.0` (layered 3-card adaptive icon, automatic saved-link syncing, split Home layout, Gallery Trashed folder), `v1.2.0` (content-first minimal UI redesign), and `v1.1.0` (Silent Move-to-Trash, Gemini 3.x selector, and Photo Picker import).
 
 ---
 

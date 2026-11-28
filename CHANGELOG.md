@@ -2,6 +2,16 @@
 
 All notable changes to **SnapVault** are documented in this file.
 
+## [1.4.0] - 2026-11-28
+
+### Added
+- **Direct Share Priority Shortcut**: Added `ShareShortcutHelper` and `res/xml/shortcuts.xml` (`SHARE_TARGET`) wired into `SnapVaultApp` and `MainActivity` (`text/*`, `image/*`, and `video/*` `ACTION_SEND` intent filters) so **Save to SnapVault** surfaces directly in the top Direct Share row of Android's system Sharesheet.
+- **Per-Link Sync / Analyze Action**: Added **Sync Now** / **Analyze Now** action buttons with live progress indicator (`syncingLinkId`) on every saved link card in `LinksScreen`, backed by `SnapVaultRepository.analyzeSingleLink()` and `SnapVaultViewModel.syncLink()`.
+- **Watch Next Spotlight Carousel**: Updated `HomeScreen` with a shuffling **Watch Next** featured hero poster row at the top above the **All Movies** 3-column grid.
+
+### Changed
+- **Version Bump**: Updated `versionCode` to `4` and `versionName` to `"1.4.0"`.
+
 ## [1.3.0] - 2026-11-28
 
 ### Added

@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -49,7 +51,6 @@ fun HomeScreen(
     onAddManualListItem: (String, String, String) -> Unit,
     onSyncCalendarEvent: (CalendarEventEntity) -> Unit,
     onDeleteCalendarEvent: (Long) -> Unit,
-    // Optional parameters kept for compatibility if MainActivity passes them
     onAddPhotosClick: (() -> Unit)? = null,
     onRescanAllClick: (() -> Unit)? = null
 ) {
@@ -60,6 +61,16 @@ fun HomeScreen(
 
     val shoppingItems = remember(listItems) { listItems.filter { it.listType == ListType.SHOPPING } }
     val todoItems = remember(listItems) { listItems.filter { it.listType == ListType.TODO } }
+
+    // Fresh shuffle every time HomeScreen opens (stable while scrolling, reshuffles on next app open)
+    val movieIdsKey = remember(movies) { movies.map { it.id }.sorted() }
+    val shuffledIds = remember(movieIdsKey) { movies.map { it.id }.shuffled() }
+    val shuffledMovies = remember(movies, shuffledIds) {
+        val byId = movies.associateBy { it.id }
+        shuffledIds.mapNotNull { byId[it] }
+    }
+    val featuredMovies = remember(shuffledMovies) { shuffledMovies.take(5) }
+    val remainingMovies = remember(shuffledMovies) { shuffledMovies.drop(5) }
 
     PullToRefreshBox(
         isRefreshing = isScanning,
@@ -122,44 +133,22 @@ fun HomeScreen(
                 }
             }
 
-            // TOP ~4/5: MOVIE LIBRARY (takes ~78% of available vertical space)
+            // TOP ~4/5: MOVIES (Big shuffling hero thumbnails on top + remaining movies grid below)
             Column(
                 modifier = Modifier
                     .weight(0.78f)
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "Movies",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    if (movies.isNotEmpty()) {
-                        Text(
-                            text = "${movies.size}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
-
                 if (movies.isEmpty()) {
                     Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(horizontal = 24.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Movie,
@@ -186,14 +175,62 @@ fun HomeScreen(
                         columns = GridCells.Fixed(3),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(bottom = 12.dp),
+                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 14.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(movies, key = { it.id }) { movie ->
-                            MoviePosterTile(
-                                movie = movie,
-                                onClick = { selectedMovie = movie }
-                            )
+                        // Big Shuffling Spotlight Section
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Watch Next",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                    Text(
+                                        text = "${movies.size} saved",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    items(featuredMovies, key = { "featured_${it.id}" }) { movie ->
+                                        BigMovieHeroCard(
+                                            movie = movie,
+                                            onClick = { selectedMovie = movie }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Remaining Movies Grid Below
+                        if (remainingMovies.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Text(
+                                    text = "All Movies",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 6.dp)
+                                )
+                            }
+
+                            items(remainingMovies, key = { "grid_${it.id}" }) { movie ->
+                                MoviePosterTile(
+                                    movie = movie,
+                                    onClick = { selectedMovie = movie }
+                                )
+                            }
                         }
                     }
                 }
@@ -218,24 +255,9 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        MinimalListTab(
-                            label = "Shopping",
-                            count = shoppingItems.size,
-                            selected = activeListTab == 0,
-                            onClick = { activeListTab = 0 }
-                        )
-                        MinimalListTab(
-                            label = "To-Dos",
-                            count = todoItems.size,
-                            selected = activeListTab == 1,
-                            onClick = { activeListTab = 1 }
-                        )
-                        MinimalListTab(
-                            label = "Events",
-                            count = calendarEvents.size,
-                            selected = activeListTab == 2,
-                            onClick = { activeListTab = 2 }
-                        )
+                        MinimalListTab("Shopping", shoppingItems.size, activeListTab == 0) { activeListTab = 0 }
+                        MinimalListTab("To-Dos", todoItems.size, activeListTab == 1) { activeListTab = 1 }
+                        MinimalListTab("Events", calendarEvents.size, activeListTab == 2) { activeListTab = 2 }
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -268,7 +290,6 @@ fun HomeScreen(
 
                 Spacer(Modifier.height(4.dp))
 
-                // Compact scrollable list inside the bottom fifth
                 when (activeListTab) {
                     0 -> CompactChecklist(
                         items = shoppingItems,
@@ -292,7 +313,7 @@ fun HomeScreen(
         }
     }
 
-    // Expanded Lists Bottom Sheet (for comfortably viewing/managing long lists)
+    // Expanded Lists Sheet
     if (showExpandedListSheet) {
         ModalBottomSheet(onDismissRequest = { showExpandedListSheet = false }) {
             Column(
@@ -465,6 +486,113 @@ fun HomeScreen(
                 TextButton(onClick = { showAddDialog = false }) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun BigMovieHeroCard(movie: MovieEntity, onClick: () -> Unit) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = snapCardColors(),
+        border = snapCardBorder(),
+        modifier = Modifier
+            .width(186.dp)
+            .height(266.dp)
+            .clickable(onClick = onClick)
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            val imageUrl = movie.posterUrl ?: movie.backdropUrl
+            if (!imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = movie.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Movie,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(44.dp)
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.90f)))
+                    )
+            )
+
+            if (movie.rating > 0.0) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.68f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Star, contentDescription = null, tint = AmberStar, modifier = Modifier.size(12.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = String.format(Locale.US, "%.1f", movie.rating),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            if (movie.isWatched) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = "Watched",
+                    tint = KeepGreen,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                        .size(22.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(12.dp)
+            ) {
+                Text(
+                    text = movie.title,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (movie.year.isNotBlank()) {
+                    Text(
+                        text = movie.year,
+                        color = Color.White.copy(alpha = 0.78f),
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -8,6 +8,7 @@ import com.snapvault.app.data.remote.LinkMetadataFetcher
 import com.snapvault.app.data.remote.TmdbApiService
 import com.snapvault.app.data.repository.CalendarHelper
 import com.snapvault.app.data.repository.MediaStoreScanner
+import com.snapvault.app.data.repository.ShareShortcutHelper
 import com.snapvault.app.data.repository.SnapVaultRepository
 import com.snapvault.app.data.worker.AutoScanScheduler
 
@@ -30,5 +31,6 @@ class SnapVaultApp : Application() {
             calendarHelper = CalendarHelper(this)
         )
         AutoScanScheduler.syncWithPreferences(this, keyStore)
+        ShareShortcutHelper.publishDirectShareShortcut(this)
     }
 }

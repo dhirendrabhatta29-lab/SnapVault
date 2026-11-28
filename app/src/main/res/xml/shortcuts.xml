@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Direct Share target so SnapVault appears in the top priority row of Android's Sharesheet -->
+    <share-target android:targetClass="com.snapvault.app.MainActivity">
+        <data android:mimeType="text/*" />
+        <data android:mimeType="image/*" />
+        <data android:mimeType="video/*" />
+        <category android:name="com.snapvault.app.category.SHARE_TARGET" />
+    </share-target>
+</shortcuts>

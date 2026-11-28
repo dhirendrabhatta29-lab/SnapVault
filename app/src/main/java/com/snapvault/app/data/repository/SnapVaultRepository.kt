@@ -319,12 +319,19 @@ class SnapVaultRepository(
         analyzeSavedLinkInternal(initial, geminiKey, rawText)
     }
 
+    suspend fun analyzeSingleLink(link: SavedLinkEntity): Result<SavedLinkEntity> = runCatching {
+        val geminiKey = apiKeyStore.getGeminiApiKey()
+        require(geminiKey.isNotBlank()) { "Add your Gemini API key in Settings first." }
+        analyzeSavedLinkInternal(link, geminiKey, forceRefreshMetadata = true)
+    }
+
     private suspend fun analyzeSavedLinkInternal(
         link: SavedLinkEntity,
         geminiKey: String,
-        rawText: String = ""
+        rawText: String = "",
+        forceRefreshMetadata: Boolean = false
     ): SavedLinkEntity {
-        val refreshedPreview = if (link.thumbnailUrl.isNullOrBlank() || link.description.isBlank()) {
+        val refreshedPreview = if (forceRefreshMetadata || link.thumbnailUrl.isNullOrBlank() || link.description.isBlank()) {
             runCatching { linkFetcher.fetchMetadata(link.url, rawText) }.getOrNull()
         } else {
             null
