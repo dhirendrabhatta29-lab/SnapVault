@@ -24,9 +24,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.snapvault.app.data.local.LinkPlatform
 import com.snapvault.app.data.local.SavedLinkEntity
+import com.snapvault.app.data.local.SnapCategory
 import com.snapvault.app.ui.components.CategoryBadge
+import com.snapvault.app.ui.components.categoryLabel
 import com.snapvault.app.ui.components.formatShortDate
 import com.snapvault.app.ui.theme.snapCardBorder
 import com.snapvault.app.ui.theme.snapCardColors
@@ -40,19 +41,11 @@ fun LinksScreen(
     syncingLinkId: Long? = null
 ) {
     val context = LocalContext.current
-    var selectedPlatform by remember { mutableStateOf<String?>(null) }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
 
-    val platforms = listOf(
-        LinkPlatform.INSTAGRAM to "Instagram",
-        LinkPlatform.TIKTOK to "TikTok",
-        LinkPlatform.YOUTUBE to "YouTube",
-        LinkPlatform.X to "X",
-        LinkPlatform.WEB to "Web"
-    )
-
-    val filtered = remember(links, selectedPlatform) {
-        if (selectedPlatform == null) links else links.filter { it.platform == selectedPlatform }
+    val filtered = remember(links, selectedCategory) {
+        if (selectedCategory == null) links else links.filter { it.category == selectedCategory }
     }
 
     Scaffold(
@@ -87,16 +80,17 @@ fun LinksScreen(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     FilterChip(
-                        selected = selectedPlatform == null,
-                        onClick = { selectedPlatform = null },
+                        selected = selectedCategory == null,
+                        onClick = { selectedCategory = null },
                         label = { Text("All (${links.size})") }
                     )
                 }
-                items(platforms) { (key, label) ->
+                items(SnapCategory.all) { cat ->
+                    val count = links.count { it.category == cat }
                     FilterChip(
-                        selected = selectedPlatform == key,
-                        onClick = { selectedPlatform = if (selectedPlatform == key) null else key },
-                        label = { Text(label) }
+                        selected = selectedCategory == cat,
+                        onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
+                        label = { Text("${categoryLabel(cat)} ($count)") }
                     )
                 }
             }

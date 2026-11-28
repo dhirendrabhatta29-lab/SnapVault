@@ -3,7 +3,10 @@ package com.snapvault.app.ui.screens
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.provider.Settings
+import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -1094,57 +1097,141 @@ private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, v
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InstagramLoginDialog(onDismiss: () -> Unit) {
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var isConnected by remember {
+        mutableStateOf(
+            CookieManager.getInstance()
+                .getCookie("https://www.instagram.com")
+                .orEmpty()
+                .contains("sessionid=")
+        )
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            CookieManager.getInstance().flush()
+            webViewRef?.stopLoading()
+            webViewRef?.destroy()
+            webViewRef = null
+        }
+    }
+
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            CookieManager.getInstance().flush()
+            onDismiss()
+        },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        Scaffold(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+                .imePadding(),
+            topBar = {
                 TopAppBar(
                     title = {
-                        Text(
-                            text = "Sign in to Instagram",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Sign in to Instagram",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (isConnected) {
+                                Surface(
+                                    color = KeepGreen.copy(alpha = 0.16f),
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text(
+                                        text = "Connected ✓",
+                                        color = KeepGreen,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
                     },
                     navigationIcon = {
-                        IconButton(onClick = onDismiss) {
+                        IconButton(
+                            onClick = {
+                                CookieManager.getInstance().flush()
+                                onDismiss()
+                            }
+                        ) {
                             Icon(Icons.Default.Close, contentDescription = "Close")
                         }
                     },
                     actions = {
-                        TextButton(onClick = onDismiss) {
+                        IconButton(onClick = { webViewRef?.reload() }) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Reload")
+                        }
+                        TextButton(
+                            onClick = {
+                                CookieManager.getInstance().flush()
+                                onDismiss()
+                            }
+                        ) {
                             Text("Done", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 )
-                AndroidView(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            val cookieManager = CookieManager.getInstance()
-                            cookieManager.setAcceptCookie(true)
-                            cookieManager.setAcceptThirdPartyCookies(this, true)
-                            settings.apply {
-                                javaScriptEnabled = true
-                                domStorageEnabled = true
-                                cacheMode = WebSettings.LOAD_DEFAULT
-                            }
-                            webViewClient = WebViewClient()
-                            loadUrl("https://www.instagram.com/accounts/login/")
-                        }
-                    }
-                )
             }
+        ) { innerPadding ->
+            AndroidView(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        val cookieManager = CookieManager.getInstance()
+                        cookieManager.setAcceptCookie(true)
+                        cookieManager.setAcceptThirdPartyCookies(this, true)
+                        @Suppress("DEPRECATION")
+                        settings.apply {
+                            javaScriptEnabled = true
+                            domStorageEnabled = true
+                            databaseEnabled = true
+                            loadsImagesAutomatically = true
+                            javaScriptCanOpenWindowsAutomatically = true
+                            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            userAgentString =
+                                "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.135 Mobile Safari/537.36"
+                        }
+                        webChromeClient = WebChromeClient()
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val scheme = request?.url?.scheme?.lowercase()
+                                return scheme != "http" && scheme != "https"
+                            }
+
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                val cm = CookieManager.getInstance()
+                                cm.flush()
+                                val cookies = cm.getCookie("https://www.instagram.com").orEmpty()
+                                if (cookies.contains("sessionid=")) {
+                                    isConnected = true
+                                }
+                            }
+                        }
+                        loadUrl("https://www.instagram.com/accounts/login/")
+                        webViewRef = this
+                    }
+                }
+            )
         }
     }
 }

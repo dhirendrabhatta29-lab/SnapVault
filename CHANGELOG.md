@@ -2,6 +2,17 @@
 
 All notable changes to **SnapVault** are documented in this file.
 
+## [2.1.0] - 2026-11-28
+
+### Changed
+- **Unified Full-Screen Home Layout**: Removed the bottom Lists dock on `HomeScreen` and placed a single unified scrollable pill row (`All`, `Movies`, `Series`, `Anime`, `Shopping`, `To-Dos`, `Events`) at the top so media grids and checklists/events each fill 100% of the screen height, with a quick `+` button in the header for Shopping and To-Dos.
+- **Cleaner Gallery Header Trashed Access**: Removed the inline `Trashed` folder card above the photo grid in `ScreenshotsScreen` and moved it to a subtle `DeleteOutline` icon button (with item count badge) in the top `"Gallery"` header row.
+- **Category Filter Chips in Links Vault**: Replaced platform-only filters in `LinksScreen` with the same `SnapCategory` filter chips (`All`, `Movies`, `Shopping`, `Chats`, `To-Dos`, `Events`, `Links`, `Other`) with live counts, alongside `CategoryBadge`, platform label, and per-link `Sync Now`.
+
+### Fixed
+- **Instagram Sign-In WebView**: Upgraded `InstagramLoginDialog` in `SettingsScreen` to a full-screen `Scaffold` dialog with `imePadding()`, mobile Chrome user-agent (without `; wv`), third-party cookies, `WebChromeClient`, non-HTTP(S) app-link hijack blocking (`instagram://` / `intent://`), reload button, and live `Connected ✓` badge upon `sessionid=` cookie detection.
+- **Version Bump**: Updated `versionCode` to `6` and `versionName` to `"2.1.0"`.
+
 ## [2.0.0] - 2026-11-28
 
 ### Added
