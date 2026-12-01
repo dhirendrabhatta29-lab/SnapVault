@@ -6,20 +6,21 @@
     android:viewportWidth="512"
     android:viewportHeight="512">
 
+    <!-- Scaled to 70% around center so all three cards stay cleanly inside circular & squircle adaptive masks -->
     <group
         android:pivotX="256"
         android:pivotY="256"
-        android:scaleX="0.69"
-        android:scaleY="0.69">
-        <group android:translateX="-12">
-            <!-- Card 1 (Back): Deep royal cobalt to indigo -->
-            <path android:pathData="M126,184 C126,168 134,156 148,148 L226,103 C240,95 254,103 254,119 L254,246 C254,262 246,274 232,282 L154,327 C140,335 126,327 126,311 Z">
+        android:scaleX="0.70"
+        android:scaleY="0.70">
+        <group android:translateX="-12" android:translateY="0">
+            <!-- Back Card (Deep Royal Blue) -->
+            <path android:pathData="M 126 184 C 126 168, 134 156, 148 148 L 226 103 C 240 95, 254 103, 254 119 L 254 246 C 254 262, 246 274, 232 282 L 154 327 C 140 335, 126 327, 126 311 Z">
                 <aapt:attr name="android:fillColor">
                     <gradient
-                        android:startX="145.2"
-                        android:startY="323.0"
                         android:endX="234.8"
-                        android:endY="107.0"
+                        android:endY="111.5"
+                        android:startX="145.2"
+                        android:startY="318.5"
                         android:type="linear">
                         <item
                             android:color="#FF0C266B"
@@ -34,14 +35,14 @@
                 </aapt:attr>
             </path>
 
-            <!-- Card 2 (Middle): Vibrant azure blue -->
-            <path android:pathData="M186,216 C186,200 194,188 208,180 L286,135 C300,127 314,135 314,151 L314,278 C314,294 306,306 292,314 L214,359 C200,367 186,359 186,343 Z">
+            <!-- Middle Card (Vibrant Azure Blue) -->
+            <path android:pathData="M 186 216 C 186 200, 194 188, 208 180 L 286 135 C 300 127, 314 135, 314 151 L 314 278 C 314 294, 306 306, 292 314 L 214 359 C 200 367, 186 359, 186 343 Z">
                 <aapt:attr name="android:fillColor">
                     <gradient
-                        android:startX="198.8"
-                        android:startY="355.0"
                         android:endX="301.2"
-                        android:endY="139.0"
+                        android:endY="143.5"
+                        android:startX="198.8"
+                        android:startY="350.5"
                         android:type="linear">
                         <item
                             android:color="#FF1765E8"
@@ -56,14 +57,14 @@
                 </aapt:attr>
             </path>
 
-            <!-- Card 3 (Front curled sheet): Translucent frosty ice-blue -->
-            <path android:pathData="M248,250 C248,234 256,222 270,214 L346,170 C360,162 374,170 374,186 L374,248 C374,282 384,306 402,326 C412,337 408,352 394,360 L316,405 C302,413 288,409 278,396 C258,370 248,340 248,304 Z">
+            <!-- Front Card (Translucent Frosted Blue with Smooth Peeled Bottom Curl) -->
+            <path android:pathData="M 248 250 C 248 234, 256 222, 270 214 L 346 170 C 360 162, 374 170, 374 186 L 374 248 C 374 282, 384 306, 402 326 C 412 337, 408 352, 394 360 L 316 405 C 302 413, 288 409, 278 396 C 258 370, 248 340, 248 304 Z">
                 <aapt:attr name="android:fillColor">
                     <gradient
-                        android:startX="272.6"
-                        android:startY="387.9"
-                        android:endX="387.4"
-                        android:endY="187.1"
+                        android:endX="384.0"
+                        android:endY="191.2"
+                        android:startX="272.0"
+                        android:startY="384.8"
                         android:type="linear">
                         <item
                             android:color="#E676B4FF"

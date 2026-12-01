@@ -119,25 +119,20 @@ class ApiKeyStore(context: Context) {
         prefs.edit().putString(KEY_DARK_MODE, mode.id).apply()
     }
 
-    fun getScanFolders(): Set<String> =
-        prefs.getStringSet(KEY_SCAN_FOLDERS, setOf("Screenshots"))?.toSet()
-            ?.takeIf { it.isNotEmpty() } ?: setOf("Screenshots")
-
-    fun setScanFolders(folders: Set<String>) {
-        prefs.edit().putStringSet(KEY_SCAN_FOLDERS, folders.ifEmpty { setOf("Screenshots") }).apply()
+    fun getSelectedFolders(): Set<String> {
+        val saved = prefs.getStringSet(KEY_SCAN_FOLDERS, null)
+        return if (saved.isNullOrEmpty()) setOf(DEFAULT_SCAN_FOLDER) else saved.toSet()
     }
 
-    fun getLastBackgroundSyncMillis(): Long = prefs.getLong(KEY_LAST_BG_SYNC_MILLIS, 0L)
-    fun getLastBackgroundSyncStatus(): String = prefs.getString(KEY_LAST_BG_SYNC_STATUS, "Never run yet").orEmpty()
-    fun recordBackgroundSync(status: String) {
-        prefs.edit()
-            .putLong(KEY_LAST_BG_SYNC_MILLIS, System.currentTimeMillis())
-            .putString(KEY_LAST_BG_SYNC_STATUS, status)
-            .apply()
+    fun setSelectedFolders(folders: Set<String>) {
+        val cleaned = folders.map { it.trim() }.filter { it.isNotBlank() }.toSet()
+            .ifEmpty { setOf(DEFAULT_SCAN_FOLDER) }
+        prefs.edit().putStringSet(KEY_SCAN_FOLDERS, cleaned).apply()
     }
 
     companion object {
-        const val DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+        const val DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite"
+        const val DEFAULT_SCAN_FOLDER = "Screenshots"
 
         private const val KEY_GEMINI = "gemini_api_key"
         private const val KEY_TMDB = "tmdb_api_key"
@@ -149,7 +144,5 @@ class ApiKeyStore(context: Context) {
         private const val KEY_THEME_STYLE = "theme_style"
         private const val KEY_DARK_MODE = "dark_mode"
         private const val KEY_SCAN_FOLDERS = "scan_folders"
-        private const val KEY_LAST_BG_SYNC_MILLIS = "last_bg_sync_millis"
-        private const val KEY_LAST_BG_SYNC_STATUS = "last_bg_sync_status"
     }
 }

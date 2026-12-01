@@ -12,13 +12,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.snapvault.app.data.local.AppDarkMode
 import com.snapvault.app.data.local.AppThemeStyle
 
@@ -29,88 +27,87 @@ val AmberStar = Color(0xFFF59E0B)
 val LocalAppThemeStyle = staticCompositionLocalOf { AppThemeStyle.MATERIAL_EXPRESSIVE }
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
 
-// --- Material 3 Expressive Palettes (Refined & Quiet) ---
+// --- Material 3 Expressive Palettes (vibrant plum, violet-berry & warm coral-teal accents) ---
 private val ExpressiveDark = darkColorScheme(
-    primary = Color(0xFFC4B5FD),
-    onPrimary = Color(0xFF1A1333),
-    primaryContainer = Color(0xFF2B2542),
-    onPrimaryContainer = Color(0xFFEDE9FE),
-    secondary = Color(0xFFA78BFA),
-    onSecondary = Color(0xFF191130),
-    secondaryContainer = Color(0xFF282338),
-    onSecondaryContainer = Color(0xFFE4E0F5),
+    primary = Color(0xFFD0BCFF),
+    onPrimary = Color(0xFF331B6B),
+    primaryContainer = Color(0xFF4F328E),
+    onPrimaryContainer = Color(0xFFEDE0FF),
+    secondary = Color(0xFFFFB2C7),
+    onSecondary = Color(0xFF5A112F),
+    secondaryContainer = Color(0xFF772947),
+    onSecondaryContainer = Color(0xFFFFD9E3),
     tertiary = Color(0xFF6EE7B7),
-    background = Color(0xFF0E0E12),
-    surface = Color(0xFF17171E),
-    surfaceVariant = Color(0xFF22222C),
-    onBackground = Color(0xFFF4F4F7),
-    onSurface = Color(0xFFF4F4F7),
-    onSurfaceVariant = Color(0xFF9C9CA8)
+    background = Color(0xFF12101A),
+    surface = Color(0xFF1A1726),
+    surfaceVariant = Color(0xFF272238),
+    onBackground = Color(0xFFF5F2FA),
+    onSurface = Color(0xFFF5F2FA),
+    onSurfaceVariant = Color(0xFFC4BDD6)
 )
 
 private val ExpressiveLight = lightColorScheme(
-    primary = Color(0xFF5B4BDB),
+    primary = Color(0xFF6A38D4),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFECEAFD),
-    onPrimaryContainer = Color(0xFF1E1756),
-    secondary = Color(0xFF7C6AE6),
+    primaryContainer = Color(0xFFEADDFF),
+    onPrimaryContainer = Color(0xFF25005A),
+    secondary = Color(0xFFCE3B74),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF1EFF9),
-    onSecondaryContainer = Color(0xFF261E54),
+    secondaryContainer = Color(0xFFFFD9E3),
+    onSecondaryContainer = Color(0xFF3E001E),
     tertiary = Color(0xFF0D9488),
-    background = Color(0xFFFAFAFC),
+    background = Color(0xFFFAF7FF),
     surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFF0F0F5),
-    onBackground = Color(0xFF141418),
-    onSurface = Color(0xFF141418),
-    onSurfaceVariant = Color(0xFF62626E)
+    surfaceVariant = Color(0xFFF1EBF9),
+    onBackground = Color(0xFF1B1726),
+    onSurface = Color(0xFF1B1726),
+    onSurfaceVariant = Color(0xFF534B66)
 )
 
-// --- Liquid Glass Palettes (Airy frosted surfaces) ---
+// --- Liquid Glass Palettes (Apple-inspired translucent frost + luminous cyan/ice-blue) ---
 private val LiquidGlassDark = darkColorScheme(
-    primary = Color(0xFF93C5FD),
-    onPrimary = Color(0xFF0A1E36),
-    primaryContainer = Color(0x2E93C5FD),
+    primary = Color(0xFF7DD3FC),
+    onPrimary = Color(0xFF062538),
+    primaryContainer = Color(0x4D38BDF8),
     onPrimaryContainer = Color(0xFFE0F2FE),
     secondary = Color(0xFFC4B5FD),
-    onSecondary = Color(0xFF1C1338),
+    onSecondary = Color(0xFF1F1240),
     tertiary = Color(0xFF5EEAD4),
-    background = Color(0xFF090D16),
-    surface = Color(0xFF121826),
-    surfaceVariant = Color(0xFF1B2336),
-    onBackground = Color(0xFFF4F6FA),
-    onSurface = Color(0xFFF4F6FA),
-    onSurfaceVariant = Color(0xFFA8B3C5)
+    background = Color(0xFF070B14),
+    surface = Color(0xFF111A2E),
+    surfaceVariant = Color(0xFF1B2742),
+    onBackground = Color(0xFFF8FAFC),
+    onSurface = Color(0xFFF8FAFC),
+    onSurfaceVariant = Color(0xFFCBD5E1)
 )
 
 private val LiquidGlassLight = lightColorScheme(
-    primary = Color(0xFF2563EB),
+    primary = Color(0xFF0284C7),
     onPrimary = Color.White,
-    primaryContainer = Color(0x2E60A5FA),
-    onPrimaryContainer = Color(0xFF0F294D),
-    secondary = Color(0xFF6D28D9),
+    primaryContainer = Color(0x66BAE6FD),
+    onPrimaryContainer = Color(0xFF082F49),
+    secondary = Color(0xFF7C3AED),
     onSecondary = Color.White,
     tertiary = Color(0xFF0D9488),
-    background = Color(0xFFEEF3FA),
-    surface = Color(0xFFF8FBFF),
-    surfaceVariant = Color(0xFFE5ECF6),
-    onBackground = Color(0xFF101828),
-    onSurface = Color(0xFF101828),
-    onSurfaceVariant = Color(0xFF526075)
+    background = Color(0xFFEAF2FB),
+    surface = Color(0xFFF3F8FE),
+    surfaceVariant = Color(0xFFE2ECF8),
+    onBackground = Color(0xFF0F172A),
+    onSurface = Color(0xFF0F172A),
+    onSurfaceVariant = Color(0xFF334155)
 )
 
 // --- Classic Clean Palettes ---
 private val ClassicDark = darkColorScheme(
-    primary = Color(0xFFA5B4FC),
+    primary = Color(0xFF818CF8),
     onPrimary = Color(0xFF111322),
-    primaryContainer = Color(0xFF25283D),
+    primaryContainer = Color(0xFF282B54),
     onPrimaryContainer = Color(0xFFE0E7FF),
     secondary = Color(0xFFA78BFA),
-    onSecondary = Color(0xFF1E1338),
     tertiary = Color(0xFF14B8A6),
-    background = Color(0xFF0E1015),
-    surface = Color(0xFF161920),
-    surfaceVariant = Color(0xFF20242E),
+    background = Color(0xFF0E1016),
+    surface = Color(0xFF151822),
+    surfaceVariant = Color(0xFF1E2230),
     onBackground = Color(0xFFF3F4F6),
     onSurface = Color(0xFFF3F4F6),
     onSurfaceVariant = Color(0xFF9CA3AF)
@@ -119,69 +116,37 @@ private val ClassicDark = darkColorScheme(
 private val ClassicLight = lightColorScheme(
     primary = Color(0xFF4F46E5),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8EAFC),
+    primaryContainer = Color(0xFFE0E7FF),
     onPrimaryContainer = Color(0xFF1E1B4B),
     secondary = Color(0xFF7C3AED),
-    onSecondary = Color.White,
     tertiary = Color(0xFF0D9488),
-    background = Color(0xFFF9FAFB),
+    background = Color(0xFFF8F9FC),
     surface = Color.White,
-    surfaceVariant = Color(0xFFF1F3F7),
+    surfaceVariant = Color(0xFFEEF0F7),
     onBackground = Color(0xFF111827),
     onSurface = Color(0xFF111827),
-    onSurfaceVariant = Color(0xFF6B7280)
-)
-
-private val SnapVaultTypography = Typography(
-    headlineMedium = TextStyle(
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.4).sp
-    ),
-    titleLarge = TextStyle(
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.2).sp
-    ),
-    titleMedium = TextStyle(
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.sp
-    ),
-    bodyMedium = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp
-    ),
-    bodySmall = TextStyle(
-        fontSize = 12.5.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.1.sp
-    )
+    onSurfaceVariant = Color(0xFF4B5563)
 )
 
 private val ExpressiveShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(26.dp)
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(32.dp)
 )
 
 private val LiquidGlassShapes = Shapes(
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(24.dp),
+    large = RoundedCornerShape(30.dp),
+    extraLarge = RoundedCornerShape(36.dp)
 )
 
 private val ClassicShapes = Shapes(
     small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(22.dp)
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp)
 )
 
 @Composable
@@ -214,7 +179,6 @@ fun SnapVaultTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = SnapVaultTypography,
             shapes = shapes,
             content = content
         )
@@ -222,7 +186,9 @@ fun SnapVaultTheme(
 }
 
 /**
- * Calm, understated backdrop that ensures LocalContentColor defaults to onBackground.
+ * Ambient backdrop that renders an Apple Liquid Glass luminous aurora gradient when
+ * Liquid Glass is active, a subtle expressive tonal wash in Material 3 Expressive,
+ * or a crisp solid surface in Classic mode.
  */
 @Composable
 fun SnapVaultBackdrop(
@@ -231,56 +197,164 @@ fun SnapVaultBackdrop(
 ) {
     val style = LocalAppThemeStyle.current
     val isDark = LocalIsDarkTheme.current
+    val primaryColor = MaterialTheme.colorScheme.primary
 
-    val bgModifier = when (style) {
-        AppThemeStyle.LIQUID_GLASS -> {
-            val colors = if (isDark) {
-                listOf(Color(0xFF090D16), Color(0xFF0E1320), Color(0xFF0A111C))
-            } else {
-                listOf(Color(0xFFEEF3FA), Color(0xFFF5F2FA), Color(0xFFEDF6F8))
-            }
-            modifier.background(
-                Brush.linearGradient(
-                    colors = colors,
-                    start = Offset(0f, 0f),
-                    end = Offset(1100f, 2000f)
-                )
-            )
-        }
-
-        AppThemeStyle.MATERIAL_EXPRESSIVE,
-        AppThemeStyle.CLASSIC -> modifier.background(MaterialTheme.colorScheme.background)
+    val baseColor = when (style) {
+        AppThemeStyle.LIQUID_GLASS -> if (isDark) Color(0xFF060A14) else Color(0xFFEAF3FC)
+        AppThemeStyle.MATERIAL_EXPRESSIVE -> if (isDark) Color(0xFF100C1A) else Color(0xFFFAF6FF)
+        AppThemeStyle.CLASSIC -> MaterialTheme.colorScheme.background
     }
 
-    Box(modifier = bgModifier.fillMaxSize()) {
-        CompositionLocalProvider(
-            LocalContentColor provides MaterialTheme.colorScheme.onBackground
-        ) {
-            content()
+    val auroraModifier = modifier
+        .background(baseColor)
+        .drawBehind {
+            val w = size.width
+            val h = size.height
+            when (style) {
+                AppThemeStyle.LIQUID_GLASS -> {
+                    if (isDark) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x5C38BDF8), Color.Transparent),
+                                center = Offset(w * 0.14f, h * 0.10f),
+                                radius = w * 0.92f
+                            ),
+                            center = Offset(w * 0.14f, h * 0.10f),
+                            radius = w * 0.92f
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x54818CF8), Color.Transparent),
+                                center = Offset(w * 0.90f, h * 0.42f),
+                                radius = w * 0.95f
+                            ),
+                            center = Offset(w * 0.90f, h * 0.42f),
+                            radius = w * 0.95f
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x472DD4BF), Color.Transparent),
+                                center = Offset(w * 0.16f, h * 0.80f),
+                                radius = w * 0.90f
+                            ),
+                            center = Offset(w * 0.16f, h * 0.80f),
+                            radius = w * 0.90f
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x36C084FC), Color.Transparent),
+                                center = Offset(w * 0.82f, h * 0.92f),
+                                radius = w * 0.78f
+                            ),
+                            center = Offset(w * 0.82f, h * 0.92f),
+                            radius = w * 0.78f
+                        )
+                    } else {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x737DD3FC), Color.Transparent),
+                                center = Offset(w * 0.12f, h * 0.10f),
+                                radius = w * 0.90f
+                            ),
+                            center = Offset(w * 0.12f, h * 0.10f),
+                            radius = w * 0.90f
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x66C4B5FD), Color.Transparent),
+                                center = Offset(w * 0.88f, h * 0.46f),
+                                radius = w * 0.95f
+                            ),
+                            center = Offset(w * 0.88f, h * 0.46f),
+                            radius = w * 0.95f
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0x5E99F6E4), Color.Transparent),
+                                center = Offset(w * 0.20f, h * 0.84f),
+                                radius = w * 0.85f
+                            ),
+                            center = Offset(w * 0.20f, h * 0.84f),
+                            radius = w * 0.85f
+                        )
+                    }
+                }
+
+                AppThemeStyle.MATERIAL_EXPRESSIVE -> {
+                    val alphaTop = if (isDark) 0.34f else 0.28f
+                    val alphaMid = if (isDark) 0.28f else 0.22f
+                    val alphaBot = if (isDark) 0.22f else 0.18f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0xFF8B5CF6).copy(alpha = alphaTop), Color.Transparent),
+                            center = Offset(w * 0.16f, h * 0.10f),
+                            radius = w * 0.92f
+                        ),
+                        center = Offset(w * 0.16f, h * 0.10f),
+                        radius = w * 0.92f
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0xFFEC4899).copy(alpha = alphaMid), Color.Transparent),
+                            center = Offset(w * 0.88f, h * 0.46f),
+                            radius = w * 0.92f
+                        ),
+                        center = Offset(w * 0.88f, h * 0.46f),
+                        radius = w * 0.92f
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0xFF14B8A6).copy(alpha = alphaBot), Color.Transparent),
+                            center = Offset(w * 0.18f, h * 0.86f),
+                            radius = w * 0.85f
+                        ),
+                        center = Offset(w * 0.18f, h * 0.86f),
+                        radius = w * 0.85f
+                    )
+                }
+
+                AppThemeStyle.CLASSIC -> {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                primaryColor.copy(alpha = if (isDark) 0.18f else 0.12f),
+                                Color.Transparent
+                            ),
+                            center = Offset(w * 0.82f, h * 0.08f),
+                            radius = w * 0.90f
+                        ),
+                        center = Offset(w * 0.82f, h * 0.08f),
+                        radius = w * 0.90f
+                    )
+                }
+            }
         }
+
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+        Box(modifier = auroraModifier.fillMaxSize(), content = content)
     }
 }
 
 /**
- * Helper returning adaptive card container colors & high-contrast contentColor for all theme styles.
+ * Helper returning adaptive card container colors & specular glass borders for the active theme.
  */
 @Composable
 fun snapCardColors(): CardColors {
     val style = LocalAppThemeStyle.current
     val isDark = LocalIsDarkTheme.current
-    val onSurf = MaterialTheme.colorScheme.onSurface
+    val contentColor = MaterialTheme.colorScheme.onSurface
     return when (style) {
         AppThemeStyle.LIQUID_GLASS -> CardDefaults.cardColors(
-            containerColor = if (isDark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.72f),
-            contentColor = onSurf
+            containerColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.68f),
+            contentColor = contentColor
         )
         AppThemeStyle.MATERIAL_EXPRESSIVE -> CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = onSurf
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+            contentColor = contentColor
         )
         AppThemeStyle.CLASSIC -> CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = onSurf
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+            contentColor = contentColor
         )
     }
 }
@@ -291,19 +365,19 @@ fun snapCardBorder(): BorderStroke? {
     val isDark = LocalIsDarkTheme.current
     return when (style) {
         AppThemeStyle.LIQUID_GLASS -> BorderStroke(
-            width = 0.75.dp,
+            width = 1.dp,
             brush = Brush.linearGradient(
                 colors = if (isDark) {
-                    listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.06f))
+                    listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.08f))
                 } else {
-                    listOf(Color.White.copy(alpha = 0.90f), Color.White.copy(alpha = 0.40f))
+                    listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.35f))
                 }
             )
         )
-        AppThemeStyle.MATERIAL_EXPRESSIVE,
-        AppThemeStyle.CLASSIC -> BorderStroke(
-            width = 0.5.dp,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+        AppThemeStyle.MATERIAL_EXPRESSIVE -> BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
         )
+        AppThemeStyle.CLASSIC -> null
     }
 }

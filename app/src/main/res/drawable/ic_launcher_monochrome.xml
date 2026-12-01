@@ -8,23 +8,18 @@
     <group
         android:pivotX="256"
         android:pivotY="256"
-        android:scaleX="0.69"
-        android:scaleY="0.69">
-        <group android:translateX="-12">
-            <!-- Back card -->
+        android:scaleX="0.70"
+        android:scaleY="0.70">
+        <group android:translateX="-12" android:translateY="0">
             <path
                 android:fillColor="#FF000000"
-                android:pathData="M126,184 C126,168 134,156 148,148 L226,103 C240,95 254,103 254,119 L254,246 C254,262 246,274 232,282 L154,327 C140,335 126,327 126,311 Z" />
-            <!-- Middle card -->
+                android:pathData="M 126 184 C 126 168, 134 156, 148 148 L 226 103 C 240 95, 254 103, 254 119 L 254 246 C 254 262, 246 274, 232 282 L 154 327 C 140 335, 126 327, 126 311 Z" />
             <path
-                android:fillAlpha="0.68"
-                android:fillColor="#FF000000"
-                android:pathData="M186,216 C186,200 194,188 208,180 L286,135 C300,127 314,135 314,151 L314,278 C314,294 306,306 292,314 L214,359 C200,367 186,359 186,343 Z" />
-            <!-- Front curled sheet -->
+                android:fillColor="#BF000000"
+                android:pathData="M 186 216 C 186 200, 194 188, 208 180 L 286 135 C 300 127, 314 135, 314 151 L 314 278 C 314 294, 306 306, 292 314 L 214 359 C 200 367, 186 359, 186 343 Z" />
             <path
-                android:fillAlpha="0.42"
-                android:fillColor="#FF000000"
-                android:pathData="M248,250 C248,234 256,222 270,214 L346,170 C360,162 374,170 374,186 L374,248 C374,282 384,306 402,326 C412,337 408,352 394,360 L316,405 C302,413 288,409 278,396 C258,370 248,340 248,304 Z" />
+                android:fillColor="#85000000"
+                android:pathData="M 248 250 C 248 234, 256 222, 270 214 L 346 170 C 360 162, 374 170, 374 186 L 374 248 C 374 282, 384 306, 402 326 C 412 337, 408 352, 394 360 L 316 405 C 302 413, 288 409, 278 396 C 258 370, 248 340, 248 304 Z" />
         </group>
     </group>
 </vector>

@@ -2,16 +2,13 @@ package com.snapvault.app.data.repository
 
 import android.app.PendingIntent
 import android.content.ContentUris
-import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
-import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -25,12 +22,12 @@ data class DeviceScreenshot(
 
 /**
  * Reads device screenshots from Android MediaStore, encodes resized JPEGs for Gemini,
- * and handles scoped-storage move-to-trash when swiping left in the Cleaner.
+ * and handles scoped-storage deletion when swiping left in the Cleaner.
  */
 class MediaStoreScanner(private val context: Context) {
 
-    suspend fun listDeviceImageFolders(): List<String> = withContext(Dispatchers.IO) {
-        val folders = linkedSetOf("Screenshots")
+    suspend fun listImageFolders(): List<String> = withContext(Dispatchers.IO) {
+        val counts = linkedMapOf<String, Int>()
         val projection = arrayOf(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
         runCatching {
             context.contentResolver.query(
@@ -40,13 +37,27 @@ class MediaStoreScanner(private val context: Context) {
                 null,
                 "${MediaStore.Images.Media.DATE_ADDED} DESC"
             )?.use { cursor ->
-                val col = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
-                while (cursor.moveToNext()) {
-                    cursor.getString(col)?.takeIf { it.isNotBlank() }?.let { folders += it }
+                val bucketCol = cursor.getColumnIndex(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
+                if (bucketCol >= 0) {
+                    while (cursor.moveToNext()) {
+                        val bucket = cursor.getString(bucketCol)?.trim().orEmpty()
+                        if (bucket.isNotBlank()) {
+                            counts[bucket] = (counts[bucket] ?: 0) + 1
+                        }
+                    }
                 }
             }
         }
-        folders.toList().sorted()
+        val sorted = counts.entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> {
+                it.key.equals("Screenshots", ignoreCase = true)
+            }.thenByDescending { it.value }.thenBy { it.key.lowercase() })
+            .map { it.key }
+            .toMutableList()
+        if (sorted.none { it.equals("Screenshots", ignoreCase = true) }) {
+            sorted.add(0, "Screenshots")
+        }
+        sorted
     }
 
     suspend fun scanScreenshots(
@@ -62,14 +73,22 @@ class MediaStoreScanner(private val context: Context) {
             MediaStore.Images.Media.RELATIVE_PATH
         )
 
-        val folders = selectedFolders.ifEmpty { setOf("Screenshots") }.toList()
-        val placeholders = folders.joinToString(",") { "?" }
-        val selection = if ("Screenshots" in folders) {
-            "(${MediaStore.Images.Media.BUCKET_DISPLAY_NAME} IN ($placeholders) OR ${MediaStore.Images.Media.RELATIVE_PATH} LIKE '%Screenshot%')"
-        } else {
-            "${MediaStore.Images.Media.BUCKET_DISPLAY_NAME} IN ($placeholders)"
+        val folders = selectedFolders.map { it.trim() }.filter { it.isNotBlank() }
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<String>()
+        if (folders.isEmpty() || folders.any { it.equals("Screenshots", ignoreCase = true) }) {
+            clauses += "${MediaStore.Images.Media.BUCKET_DISPLAY_NAME} LIKE ?"
+            clauses += "${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?"
+            args += "%Screenshot%"
+            args += "%Screenshot%"
         }
-        val selectionArgs = folders.toTypedArray()
+        folders.filterNot { it.equals("Screenshots", ignoreCase = true) }.forEach { folder ->
+            clauses += "${MediaStore.Images.Media.BUCKET_DISPLAY_NAME} = ?"
+            args += folder
+        }
+
+        val selection = clauses.joinToString(" OR ")
+        val selectionArgs = args.toTypedArray()
         val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC"
 
         runCatching {
@@ -106,7 +125,7 @@ class MediaStoreScanner(private val context: Context) {
      */
     suspend fun encodeImageToBase64(uriString: String): String? = withContext(Dispatchers.IO) {
         runCatching {
-            val uri = uriString.toUri()
+            val uri = Uri.parse(uriString)
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, bounds)
@@ -131,35 +150,17 @@ class MediaStoreScanner(private val context: Context) {
     }
 
     /**
-     * Moves the image to Android's system Trash instead of permanently deleting it.
-     * - On Android 12+ (API 31+) with MediaStore.canManageMedia(context), or Android 11+ (API 30+)
-     *   with Environment.isExternalStorageManager(), trashes silently via IS_TRASHED = 1 and returns null.
-     * - Otherwise on Android 11+ (API 30+), falls back to MediaStore.createTrashRequest(..., true).
+     * On Android 11+ (API 30+), returns a PendingIntent so the system confirms file deletion.
+     * On Android 8-10, deletes directly and returns null.
      */
-    fun trashScreenshot(uriString: String): PendingIntent? {
-        val uri = uriString.toUri()
-        val canSilentTrash =
-            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MediaStore.canManageMedia(context)) ||
-                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager())
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && canSilentTrash) {
-            val trashedSilently = runCatching {
-                val values = ContentValues().apply {
-                    put(MediaStore.MediaColumns.IS_TRASHED, 1)
-                }
-                context.contentResolver.update(uri, values, null, null) > 0
-            }.getOrDefault(false)
-
-            if (trashedSilently) {
-                return null
-            }
-        }
-
+    fun createDeleteRequestOrDeleteDirectly(uriString: String): PendingIntent? {
+        val uri = Uri.parse(uriString)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             runCatching {
-                MediaStore.createTrashRequest(context.contentResolver, listOf(uri), true)
+                MediaStore.createDeleteRequest(context.contentResolver, listOf(uri))
             }.getOrNull()
         } else {
+            runCatching { context.contentResolver.delete(uri, null, null) }
             null
         }
     }

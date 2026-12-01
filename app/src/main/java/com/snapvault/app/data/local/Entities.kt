@@ -50,22 +50,16 @@ data class ScreenshotEntity(
     val isFileDeleted: Boolean = false
 )
 
-object MediaType {
-    const val MOVIE = "MOVIE"
-    const val SERIES = "SERIES"
-    const val ANIME = "ANIME"
-}
-
 /**
- * Movies, TV series & anime extracted from screenshots or shared links and enriched via TMDb / AniList.
- * Decoupled from ScreenshotEntity so deleting a screenshot never deletes the media item.
+ * Movies extracted from screenshots or shared links and enriched via TMDb API.
+ * Decoupled from ScreenshotEntity so deleting a screenshot never deletes the movie.
  */
 @Entity(tableName = "movies")
 data class MovieEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val tmdbId: Int? = null,
+    val mediaType: String = "movie", // "movie" or "tv"
     val title: String,
-    val mediaType: String = MediaType.MOVIE, // MOVIE, SERIES, ANIME
     val year: String = "",
     val overview: String = "",
     val posterUrl: String? = null,
@@ -73,10 +67,7 @@ data class MovieEntity(
     val rating: Double = 0.0,
     val genresCsv: String = "",
     val runtimeOrEpisodes: String = "",
-    val status: String = "",
-    val tagline: String = "",
-    val externalUrl: String = "",
-    val sourceType: String = "SCREENSHOT", // "SCREENSHOT" or "LINK"
+    val sourceType: String = "SCREENSHOT", // "SCREENSHOT", "LINK", or "RADAR"
     val sourceLabel: String = "",
     val isWatched: Boolean = false,
     val addedAtMillis: Long = System.currentTimeMillis()
@@ -92,6 +83,7 @@ data class ListItemEntity(
     val title: String,
     val details: String = "",
     val priceOrDueHint: String = "",
+    val imageUrl: String? = null,
     val isCompleted: Boolean = false,
     val sourceType: String = "SCREENSHOT",
     val sourceLabel: String = "",

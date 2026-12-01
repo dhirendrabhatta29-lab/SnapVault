@@ -29,13 +29,12 @@ interface GeminiApiService {
     companion object {
         const val BASE_URL = "https://generativelanguage.googleapis.com/"
 
-        // Ordered by Gemini 3.x priority with 2.5 legacy fallback
+        // Ordered by current Gemini API availability (gemini-2.5-flash is deprecated for new keys)
         val FALLBACK_MODELS = listOf(
-            "gemini-3.8-flash",
-            "gemini-3.6-flash",
+            "gemini-2.5-flash-lite",
             "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite",
-            "gemini-2.5-flash-lite"
+            "gemini-2.5-flash",
+            "gemini-2.0-flash"
         )
 
         fun generateUrl(model: String): String {
@@ -157,8 +156,7 @@ data class ExtractedSnapData(
 
 data class ExtractedMovie(
     val title: String = "",
-    val year: String? = null,
-    val mediaType: String? = null
+    val year: String? = null
 )
 
 data class ExtractedShoppingItem(
@@ -197,7 +195,7 @@ object GeminiExtractionSchema {
             1. Pick the single best category from: MOVIES, SHOPPING, CHATS, TODOS, EVENTS, LINKS, OTHER.
             2. Write a crisp 1-2 sentence summary of what this item is.
             3. Extract key visible text (OCR) and up to 5 short searchable tags.
-            4. If any movies, TV series, or anime are mentioned or shown (e.g. from an Instagram Reel recommendation, poster, or chat), list each clean title, release year if known, and set `mediaType` to `MOVIE`, `SERIES`, or `ANIME` in `movies`.
+            4. If any movies or TV shows are mentioned or shown (e.g. from an Instagram Reel recommendation, poster, or chat), list each clean title (and release year if known) in `movies`.
             5. If any products/things to buy are shown, list them in `shoppingItems`.
             6. If any actionable tasks/reminders appear, list them in `todoItems`.
             7. If any dates, deadlines, appointments, concerts, releases, or meetings are detected, list them in `calendarEvents` using ISO-8601 format (`yyyy-MM-dd'T'HH:mm:ss`, e.g. `2026-12-05T19:00:00`). Resolve relative dates like "next Friday" using the current date reference.
@@ -224,12 +222,7 @@ object GeminiExtractionSchema {
                     "type" to "OBJECT",
                     "properties" to mapOf(
                         "title" to mapOf("type" to "STRING"),
-                        "year" to mapOf("type" to "STRING", "nullable" to true),
-                        "mediaType" to mapOf(
-                            "type" to "STRING",
-                            "enum" to listOf("MOVIE", "SERIES", "ANIME"),
-                            "nullable" to true
-                        )
+                        "year" to mapOf("type" to "STRING", "nullable" to true)
                     ),
                     "required" to listOf("title")
                 )

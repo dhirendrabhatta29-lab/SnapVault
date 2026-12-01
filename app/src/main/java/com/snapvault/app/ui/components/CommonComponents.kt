@@ -1,99 +1,52 @@
 package com.snapvault.app.ui.components
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
-import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.snapvault.app.data.local.SnapCategory
+import com.snapvault.app.ui.theme.LocalIsDarkTheme
+import com.snapvault.app.ui.theme.snapCardBorder
+import com.snapvault.app.ui.theme.snapCardColors
+import dev.chrisbanes.haze.HazeStyle
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-data class SilentTrashAccessState(
-    val isAllFilesGranted: Boolean,
-    val isManageMediaGranted: Boolean,
-    val supportsAllFiles: Boolean,
-    val supportsManageMedia: Boolean
-) {
-    val isSilentTrashReady: Boolean
-        get() = isAllFilesGranted || isManageMediaGranted
-}
-
-fun readSilentTrashAccessState(context: Context): SilentTrashAccessState {
-    val supportsAllFiles = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-    val supportsManageMedia = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val allFiles = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
-    val manageMedia = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MediaStore.canManageMedia(context)
-    return SilentTrashAccessState(
-        isAllFilesGranted = allFiles,
-        isManageMediaGranted = manageMedia,
-        supportsAllFiles = supportsAllFiles,
-        supportsManageMedia = supportsManageMedia
-    )
-}
+@Composable
+fun snapBlurStyle(): HazeStyle = HazeStyle(
+    backgroundColor = Color.Transparent,
+    tints = emptyList(),
+    blurRadius = 26.dp,
+    noiseFactor = 0.05f
+)
 
 @Composable
-fun rememberSilentTrashAccessState(): SilentTrashAccessState {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var state by remember { mutableStateOf(readSilentTrashAccessState(context)) }
-
-    DisposableEffect(lifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                state = readSilentTrashAccessState(context)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    return state
-}
-
-fun openAllFilesAccessSettings(context: Context) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-    val pkgUri = Uri.fromParts("package", context.packageName, null)
-    val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkgUri).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    runCatching { context.startActivity(intent) }.onFailure {
-        val fallback = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        runCatching { context.startActivity(fallback) }
-    }
-}
-
-fun openManageMediaSettings(context: Context) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-    val pkgUri = Uri.fromParts("package", context.packageName, null)
-    val intent = Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, pkgUri).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    runCatching { context.startActivity(intent) }.onFailure {
-        val fallback = Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        runCatching { context.startActivity(fallback) }
-    }
+fun snapBlurBorder(): BorderStroke {
+    val isDark = LocalIsDarkTheme.current
+    return BorderStroke(
+        0.75.dp,
+        if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f)
+    )
 }
 
 fun categoryColor(category: String): Color = when (category) {
@@ -145,6 +98,57 @@ fun CategoryBadge(category: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun MinimalScanToast(
+    message: String?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LaunchedEffect(message) {
+        if (!message.isNullOrBlank()) {
+            delay(2500L)
+            onDismiss()
+        }
+    }
+
+    AnimatedVisibility(
+        visible = !message.isNullOrBlank(),
+        enter = slideInVertically { -it } + fadeIn(),
+        exit = slideOutVertically { -it } + fadeOut(),
+        modifier = modifier
+            .statusBarsPadding()
+            .padding(top = 10.dp, start = 20.dp, end = 20.dp)
+    ) {
+        Surface(
+            onClick = onDismiss,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.94f),
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+            shadowElevation = 6.dp
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = message.orEmpty(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun EmptyStateCard(
     icon: ImageVector,
     title: String,
@@ -152,40 +156,45 @@ fun EmptyStateCard(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
-    Column(
+    Card(
+        colors = snapCardColors(),
+        border = snapCardBorder(),
+        shape = MaterialTheme.shapes.large,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(vertical = 8.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-            modifier = Modifier.size(32.dp)
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(14.dp))
-            FilledTonalButton(
-                onClick = onAction,
-                shape = RoundedCornerShape(999.dp)
-            ) {
-                Text(actionLabel)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(40.dp)
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            if (actionLabel != null && onAction != null) {
+                Spacer(Modifier.height(14.dp))
+                FilledTonalButton(onClick = onAction) {
+                    Text(actionLabel)
+                }
             }
         }
     }

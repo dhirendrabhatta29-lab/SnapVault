@@ -42,8 +42,11 @@ interface ScreenshotDao {
     @Query("UPDATE screenshots SET isReviewedInCleaner = 0 WHERE id = :id")
     suspend fun undoCleanerReview(id: Long)
 
-    @Query("UPDATE screenshots SET isAnalyzed = 0 WHERE isFileDeleted = 0")
-    suspend fun resetAllAnalysisStatus()
+    @Query("DELETE FROM screenshots WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM screenshots WHERE isFileDeleted = 1")
+    suspend fun clearAllTrashed()
 }
 
 @Dao
@@ -108,9 +111,6 @@ interface SavedLinkDao {
     @Query("SELECT * FROM saved_links ORDER BY addedAtMillis DESC")
     fun observeAll(): Flow<List<SavedLinkEntity>>
 
-    @Query("SELECT * FROM saved_links WHERE isAnalyzed = 0 ORDER BY addedAtMillis DESC")
-    suspend fun getUnanalyzed(): List<SavedLinkEntity>
-
     @Query("SELECT * FROM saved_links WHERE url = :url LIMIT 1")
     suspend fun findByUrl(url: String): SavedLinkEntity?
 
@@ -119,9 +119,6 @@ interface SavedLinkDao {
 
     @Update
     suspend fun update(link: SavedLinkEntity)
-
-    @Query("UPDATE saved_links SET isAnalyzed = 0")
-    suspend fun resetAllAnalysisStatus()
 
     @Query("DELETE FROM saved_links WHERE id = :id")
     suspend fun deleteById(id: Long)

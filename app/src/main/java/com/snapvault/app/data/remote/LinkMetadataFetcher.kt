@@ -38,7 +38,7 @@ class LinkMetadataFetcher {
     }
 
     fun extractFirstUrl(rawSharedText: String): String? {
-        val regex = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
+        val regex = Regex("""https?://[^\s]+""", RegexOption.IGNORE_CASE)
         return regex.find(rawSharedText)?.value?.trimEnd('.', ',', ')', ']')
     }
 

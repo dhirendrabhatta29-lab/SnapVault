@@ -3,9 +3,11 @@ package com.snapvault.app.data.repository
 import android.app.PendingIntent
 import android.content.Context
 import android.net.Uri
-import android.provider.OpenableColumns
 import com.snapvault.app.data.local.*
 import com.snapvault.app.data.remote.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import retrofit2.HttpException
 import java.time.LocalDateTime
@@ -17,15 +19,54 @@ data class KeyVerificationResult(
     val resolvedModel: String? = null
 )
 
+data class RadarRecommendation(
+    val tmdbId: Int,
+    val mediaType: String,
+    val title: String,
+    val year: String,
+    val overview: String,
+    val posterUrl: String?,
+    val backdropUrl: String?,
+    val rating: Double,
+    val genres: List<String>,
+    val basedOnTitle: String
+)
+
+data class TmdbCastMember(
+    val id: Int,
+    val name: String,
+    val character: String,
+    val profileUrl: String?
+)
+
+data class TmdbRichMovieDetails(
+    val title: String,
+    val tagline: String,
+    val overview: String,
+    val year: String,
+    val runtimeLabel: String,
+    val genresLabel: String,
+    val rating: Double,
+    val status: String,
+    val directorOrCreator: String,
+    val cast: List<TmdbCastMember>,
+    val backdropUrl: String?,
+    val posterUrl: String?
+)
+
+enum class CalendarSyncResult {
+    DIRECT_SYNCED,
+    OPENED_CALENDAR_APP,
+    FAILED
+}
+
 class SnapVaultRepository(
     context: Context,
     private val db: SnapVaultDatabase,
     val apiKeyStore: ApiKeyStore,
     private val geminiApi: GeminiApiService,
     private val tmdbApi: TmdbApiService,
-    private val aniListApi: AniListApiService,
     private val linkFetcher: LinkMetadataFetcher,
-    private val reelExtractor: ReelWebViewExtractor,
     private val mediaScanner: MediaStoreScanner,
     val calendarHelper: CalendarHelper
 ) {
@@ -178,13 +219,11 @@ class SnapVaultRepository(
         )
     }
 
-    suspend fun listDeviceImageFolders(): List<String> = mediaScanner.listDeviceImageFolders()
-
     /**
-     * Scans configured device image folders into Room and runs Gemini analysis on newly discovered ones.
+     * Scans device screenshots folder into Room and runs Gemini analysis on newly discovered ones.
      */
     suspend fun syncAndAnalyzeScreenshots(maxToAnalyze: Int = 12): Result<Int> = runCatching {
-        val deviceItems = mediaScanner.scanScreenshots(selectedFolders = apiKeyStore.getScanFolders())
+        val deviceItems = mediaScanner.scanScreenshots(apiKeyStore.getSelectedFolders())
         for (item in deviceItems) {
             val existing = db.screenshotDao().findByMediaStoreId(item.mediaStoreId)
             if (existing == null) {
@@ -204,26 +243,14 @@ class SnapVaultRepository(
             return Result.success(0)
         }
 
-        val pendingShots = db.screenshotDao().getUnanalyzed().take(maxToAnalyze)
+        val pending = db.screenshotDao().getUnanalyzed().take(maxToAnalyze)
         var analyzedCount = 0
-        for (shot in pendingShots) {
+        for (shot in pending) {
             if (analyzeScreenshotInternal(shot, geminiKey)) {
                 analyzedCount++
             }
         }
-
-        val pendingLinks = db.savedLinkDao().getUnanalyzed().take(maxToAnalyze)
-        for (link in pendingLinks) {
-            val synced = runCatching { analyzeSavedLinkInternal(link, geminiKey) }.isSuccess
-            if (synced) analyzedCount++
-        }
         analyzedCount
-    }
-
-    suspend fun rescanAllScreenshots(maxToAnalyze: Int = 50): Result<Int> = runCatching {
-        db.screenshotDao().resetAllAnalysisStatus()
-        db.savedLinkDao().resetAllAnalysisStatus()
-        syncAndAnalyzeScreenshots(maxToAnalyze).getOrThrow()
     }
 
     suspend fun analyzeSingleScreenshot(screenshot: ScreenshotEntity): Result<Unit> = runCatching {
@@ -232,57 +259,12 @@ class SnapVaultRepository(
         analyzeScreenshotInternal(screenshot, geminiKey)
     }
 
-    suspend fun ingestPickedPhotos(uris: List<Uri>): Result<Int> = runCatching {
-        val geminiKey = apiKeyStore.getGeminiApiKey()
-        var importedCount = 0
-        for (uri in uris) {
-            val uriString = uri.toString()
-            if (db.screenshotDao().findByUri(uriString) != null) continue
-
-            val displayName = queryDisplayName(uri)
-                ?.takeIf { it.isNotBlank() }
-                ?: "Photo_${System.currentTimeMillis()}.jpg"
-
-            val entity = ScreenshotEntity(
-                uriString = uriString,
-                displayName = displayName,
-                dateAddedMillis = System.currentTimeMillis()
-            )
-            val id = db.screenshotDao().insert(entity)
-            val inserted = entity.copy(id = id)
-
-            if (geminiKey.isNotBlank()) {
-                if (analyzeScreenshotInternal(inserted, geminiKey)) {
-                    importedCount++
-                }
-            } else {
-                importedCount++
-            }
-        }
-        importedCount
-    }
-
-    private fun queryDisplayName(uri: Uri): String? = runCatching {
-        appContext.contentResolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0) cursor.getString(index) else null
-            } else null
-        }
-    }.getOrNull()
-
     suspend fun ingestSharedImage(imageUri: Uri): Result<Unit> = runCatching {
-        val uriString = imageUri.toString()
-        val existing = db.screenshotDao().findByUri(uriString)
+        val persistedUriString = copySharedImageLocally(imageUri) ?: imageUri.toString()
+        val existing = db.screenshotDao().findByUri(persistedUriString)
         val shot = existing ?: run {
             val entity = ScreenshotEntity(
-                uriString = uriString,
+                uriString = persistedUriString,
                 displayName = "Shared_${System.currentTimeMillis()}.jpg",
                 dateAddedMillis = System.currentTimeMillis()
             )
@@ -294,6 +276,18 @@ class SnapVaultRepository(
             analyzeScreenshotInternal(shot, geminiKey)
         }
     }
+
+    private fun copySharedImageLocally(imageUri: Uri): String? = runCatching {
+        val dir = java.io.File(appContext.filesDir, "shared_imports").apply { mkdirs() }
+        val uniqueSuffix = java.util.UUID.randomUUID().toString().take(6)
+        val outFile = java.io.File(dir, "shared_${System.currentTimeMillis()}_$uniqueSuffix.jpg")
+        appContext.contentResolver.openInputStream(imageUri)?.use { input ->
+            outFile.outputStream().use { output ->
+                input.copyTo(output)
+            }
+        } ?: return null
+        Uri.fromFile(outFile).toString()
+    }.getOrNull()
 
     /**
      * Adds a shared link (Instagram Reel, TikTok, YouTube, etc.) to the Links Vault AND
@@ -320,78 +314,23 @@ class SnapVaultRepository(
         val geminiKey = apiKeyStore.getGeminiApiKey()
         if (geminiKey.isBlank()) return@runCatching initial
 
-        analyzeSavedLinkInternal(initial, geminiKey, rawText)
-    }
-
-    suspend fun analyzeSingleLink(link: SavedLinkEntity): Result<SavedLinkEntity> = runCatching {
-        val geminiKey = apiKeyStore.getGeminiApiKey()
-        require(geminiKey.isNotBlank()) { "Add your Gemini API key in Settings first." }
-        analyzeSavedLinkInternal(link, geminiKey, forceRefreshMetadata = true)
-    }
-
-    private suspend fun analyzeSavedLinkInternal(
-        link: SavedLinkEntity,
-        geminiKey: String,
-        rawText: String = "",
-        forceRefreshMetadata: Boolean = false
-    ): SavedLinkEntity {
-        val basePreview = if (forceRefreshMetadata || link.thumbnailUrl.isNullOrBlank() || link.description.isBlank()) {
-            runCatching { linkFetcher.fetchMetadata(link.url, rawText) }.getOrElse {
-                LinkPreviewMetadata(
-                    url = link.url,
-                    title = link.title,
-                    description = link.description,
-                    thumbnailUrl = link.thumbnailUrl,
-                    platform = link.platform
-                )
-            }
-        } else {
-            LinkPreviewMetadata(
-                url = link.url,
-                title = link.title,
-                description = link.description,
-                thumbnailUrl = link.thumbnailUrl,
-                platform = link.platform
-            )
-        }
-
-        val deep = runCatching {
-            reelExtractor.extractDeepContent(link.url, link.platform, basePreview)
-        }.getOrElse {
-            DeepLinkContent(
-                url = link.url,
-                title = basePreview.title,
-                captionText = basePreview.description,
-                thumbnailUrl = basePreview.thumbnailUrl,
-                visualSnapshotBase64 = null,
-                platform = link.platform
-            )
-        }
-
-        val title = deep.title.takeIf { it.isNotBlank() } ?: link.title
-        val description = deep.captionText.takeIf { it.isNotBlank() } ?: link.description
-        val thumbnailUrl = deep.thumbnailUrl ?: link.thumbnailUrl
-
         val contextText = buildString {
-            appendLine("Platform: ${link.platform}")
-            appendLine("URL: ${link.url}")
-            appendLine("Title: $title")
-            if (description.isNotBlank()) appendLine("Caption/Page Text: $description")
-            if (rawText.isNotBlank() && rawText != link.url) appendLine("Shared text: $rawText")
+            appendLine("Platform: ${preview.platform}")
+            appendLine("URL: ${preview.url}")
+            appendLine("Title: ${preview.title}")
+            if (preview.description.isNotBlank()) appendLine("Description: ${preview.description}")
+            if (rawText.isNotBlank() && rawText != preview.url) appendLine("Shared text: $rawText")
         }
 
-        val extracted = callGeminiTextOnly(geminiKey, contextText, deep.visualSnapshotBase64)
+        val extracted = callGeminiTextOnly(geminiKey, contextText)
         val highlights = buildList {
-            extracted.movies.forEach { add("${it.mediaType ?: "Movie"}: ${it.title}") }
+            extracted.movies.forEach { add("Movie: ${it.title}") }
             extracted.shoppingItems.forEach { add("Buy: ${it.name}") }
             extracted.todoItems.forEach { add("To-Do: ${it.task}") }
             extracted.calendarEvents.forEach { add("Event: ${it.title}") }
         }
 
-        val updated = link.copy(
-            title = title,
-            description = description.take(500),
-            thumbnailUrl = thumbnailUrl,
+        val updated = initial.copy(
             category = extracted.category,
             aiSummary = extracted.summary,
             extractedHighlightsCsv = highlights.joinToString(" • "),
@@ -401,9 +340,10 @@ class SnapVaultRepository(
         persistExtractedDataPool(
             extracted = extracted,
             sourceType = "LINK",
-            sourceLabel = updated.title
+            sourceLabel = updated.title,
+            sourceImageUrl = updated.thumbnailUrl
         )
-        return updated
+        updated
     }
 
     private suspend fun analyzeScreenshotInternal(shot: ScreenshotEntity, geminiKey: String): Boolean {
@@ -441,25 +381,22 @@ class SnapVaultRepository(
         persistExtractedDataPool(
             extracted = extracted,
             sourceType = "SCREENSHOT",
-            sourceLabel = shot.displayName
+            sourceLabel = shot.displayName,
+            sourceImageUrl = shot.uriString
         )
         return true
     }
 
-    private suspend fun callGeminiTextOnly(
-        geminiKey: String,
-        contextText: String,
-        visualSnapshotBase64: String? = null
-    ): ExtractedSnapData {
+    private suspend fun callGeminiTextOnly(geminiKey: String, contextText: String): ExtractedSnapData {
         val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-        val parts = buildList {
-            add(GeminiPart(text = GeminiExtractionSchema.buildPrompt(nowIso, contextText)))
-            if (!visualSnapshotBase64.isNullOrBlank()) {
-                add(GeminiPart(inlineData = GeminiInlineData(mimeType = "image/jpeg", data = visualSnapshotBase64)))
-            }
-        }
         val request = GeminiRequest(
-            contents = listOf(GeminiContent(parts = parts)),
+            contents = listOf(
+                GeminiContent(
+                    parts = listOf(
+                        GeminiPart(text = GeminiExtractionSchema.buildPrompt(nowIso, contextText))
+                    )
+                )
+            ),
             generationConfig = GeminiGenerationConfig(
                 responseMimeType = "application/json",
                 responseSchema = GeminiExtractionSchema.schema()
@@ -472,57 +409,77 @@ class SnapVaultRepository(
     private suspend fun persistExtractedDataPool(
         extracted: ExtractedSnapData,
         sourceType: String,
-        sourceLabel: String
+        sourceLabel: String,
+        sourceImageUrl: String? = null
     ) {
         val tmdbKey = apiKeyStore.getTmdbApiKey()
         val (tmdbApiKey, tmdbBearer) = if (tmdbKey.isNotBlank()) TmdbApiService.splitAuth(tmdbKey) else (null to null)
 
-        // 1. Movies, Series & Anime -> route to AniList or TMDb Search + Details
+        // 1. Movies / TV Series -> enrich with TMDb poster, overview, rating, genres, release year
         for (m in extracted.movies) {
             val cleanTitle = m.title.trim()
             if (cleanTitle.isBlank()) continue
             if (db.movieDao().findByTitle(cleanTitle) != null) continue
 
-            val normalizedType = when (m.mediaType?.uppercase()) {
-                MediaType.ANIME -> MediaType.ANIME
-                MediaType.SERIES, "TV", "TV_SHOW", "SHOW" -> MediaType.SERIES
-                else -> MediaType.MOVIE
-            }
+            val tmdbMovie = if (tmdbKey.isNotBlank()) {
+                runCatching {
+                    tmdbApi.searchMovies(
+                        query = cleanTitle,
+                        apiKey = tmdbApiKey,
+                        bearer = tmdbBearer,
+                        year = m.year?.take(4)
+                    ).results.firstOrNull()
+                }.getOrNull()
+            } else null
 
-            val enriched: MovieEntity = when (normalizedType) {
-                MediaType.ANIME -> enrichAnime(
-                    cleanTitle = cleanTitle,
-                    yearHint = m.year,
-                    tmdbKey = tmdbKey,
-                    tmdbApiKey = tmdbApiKey,
-                    tmdbBearer = tmdbBearer,
-                    sourceType = sourceType,
-                    sourceLabel = sourceLabel
-                )
-                MediaType.SERIES -> enrichSeries(
-                    cleanTitle = cleanTitle,
-                    yearHint = m.year,
-                    tmdbKey = tmdbKey,
-                    tmdbApiKey = tmdbApiKey,
-                    tmdbBearer = tmdbBearer,
-                    sourceType = sourceType,
-                    sourceLabel = sourceLabel
-                )
-                else -> enrichMovie(
-                    cleanTitle = cleanTitle,
-                    yearHint = m.year,
-                    tmdbKey = tmdbKey,
-                    tmdbApiKey = tmdbApiKey,
-                    tmdbBearer = tmdbBearer,
-                    sourceType = sourceType,
-                    sourceLabel = sourceLabel
-                )
-            }
+            val tmdbTv = if (tmdbMovie == null && tmdbKey.isNotBlank()) {
+                runCatching {
+                    tmdbApi.searchTv(
+                        query = cleanTitle,
+                        apiKey = tmdbApiKey,
+                        bearer = tmdbBearer,
+                        year = m.year?.take(4)
+                    ).results.firstOrNull()
+                }.getOrNull()
+            } else null
 
-            if (enriched.title != cleanTitle && db.movieDao().findByTitle(enriched.title) != null) {
-                continue
+            val entity = when {
+                tmdbMovie != null -> MovieEntity(
+                    tmdbId = tmdbMovie.id,
+                    mediaType = "movie",
+                    title = tmdbMovie.title,
+                    year = tmdbMovie.releaseYear().ifBlank { m.year.orEmpty() },
+                    overview = tmdbMovie.overview.orEmpty(),
+                    posterUrl = tmdbMovie.fullPosterUrl(),
+                    backdropUrl = tmdbMovie.fullBackdropUrl(),
+                    rating = tmdbMovie.voteAverage,
+                    genresCsv = TmdbGenreMapper.csvFor(tmdbMovie.genreIds),
+                    sourceType = sourceType,
+                    sourceLabel = sourceLabel
+                )
+                tmdbTv != null -> MovieEntity(
+                    tmdbId = tmdbTv.id,
+                    mediaType = "tv",
+                    title = tmdbTv.name,
+                    year = tmdbTv.releaseYear().ifBlank { m.year.orEmpty() },
+                    overview = tmdbTv.overview.orEmpty(),
+                    posterUrl = tmdbTv.fullPosterUrl(),
+                    backdropUrl = tmdbTv.fullBackdropUrl(),
+                    rating = tmdbTv.voteAverage,
+                    genresCsv = TmdbGenreMapper.csvFor(tmdbTv.genreIds),
+                    sourceType = sourceType,
+                    sourceLabel = sourceLabel
+                )
+                else -> MovieEntity(
+                    tmdbId = null,
+                    mediaType = "movie",
+                    title = cleanTitle,
+                    year = m.year.orEmpty(),
+                    sourceType = sourceType,
+                    sourceLabel = sourceLabel
+                )
             }
-            db.movieDao().insert(enriched)
+            db.movieDao().insert(entity)
         }
 
         // 2. Shopping items
@@ -536,6 +493,7 @@ class SnapVaultRepository(
                     title = name,
                     details = s.storeOrNotes.orEmpty(),
                     priceOrDueHint = s.priceHint.orEmpty(),
+                    imageUrl = sourceImageUrl,
                     sourceType = sourceType,
                     sourceLabel = sourceLabel
                 )
@@ -588,173 +546,256 @@ class SnapVaultRepository(
         }
     }
 
-    private suspend fun enrichAnime(
-        cleanTitle: String,
-        yearHint: String?,
-        tmdbKey: String,
-        tmdbApiKey: String?,
-        tmdbBearer: String?,
-        sourceType: String,
-        sourceLabel: String
-    ): MovieEntity {
-        val aniListMedia = runCatching {
-            aniListApi.query(AniListApiService.buildSearchRequest(cleanTitle)).data?.Media
-        }.getOrNull()
-
-        if (aniListMedia != null) {
-            val resolvedTitle = aniListMedia.displayTitle().ifBlank { cleanTitle }
-            val runtimeStr = aniListMedia.episodes?.takeIf { it > 0 }?.let { "$it eps" }.orEmpty()
-            return MovieEntity(
-                tmdbId = aniListMedia.id,
-                title = resolvedTitle,
-                mediaType = MediaType.ANIME,
-                year = aniListMedia.seasonYear?.toString() ?: yearHint.orEmpty(),
-                overview = aniListMedia.cleanOverview(),
-                posterUrl = aniListMedia.coverImage?.extraLarge ?: aniListMedia.coverImage?.large,
-                backdropUrl = aniListMedia.bannerImage,
-                rating = aniListMedia.ratingOutOfTen(),
-                genresCsv = aniListMedia.genres.orEmpty().joinToString(" • "),
-                runtimeOrEpisodes = runtimeStr,
-                status = aniListMedia.status.orEmpty(),
-                tagline = aniListMedia.studioName(),
-                externalUrl = aniListMedia.siteUrl.orEmpty(),
-                sourceType = sourceType,
-                sourceLabel = sourceLabel
-            )
-        }
-
-        // Fallback to TMDb TV search if AniList had no match
-        return enrichSeries(
-            cleanTitle = cleanTitle,
-            yearHint = yearHint,
-            tmdbKey = tmdbKey,
-            tmdbApiKey = tmdbApiKey,
-            tmdbBearer = tmdbBearer,
-            sourceType = sourceType,
-            sourceLabel = sourceLabel,
-            overrideMediaType = MediaType.ANIME
-        )
-    }
-
-    private suspend fun enrichSeries(
-        cleanTitle: String,
-        yearHint: String?,
-        tmdbKey: String,
-        tmdbApiKey: String?,
-        tmdbBearer: String?,
-        sourceType: String,
-        sourceLabel: String,
-        overrideMediaType: String = MediaType.SERIES
-    ): MovieEntity {
-        val tvMatch = if (tmdbKey.isNotBlank()) {
-            runCatching {
-                tmdbApi.searchTv(
-                    query = cleanTitle,
-                    apiKey = tmdbApiKey,
-                    bearer = tmdbBearer,
-                    year = yearHint?.take(4)
-                ).results.firstOrNull()
-            }.getOrNull()
-        } else null
-
-        val details = if (tvMatch != null && tmdbKey.isNotBlank()) {
-            runCatching {
-                tmdbApi.getTvDetails(
-                    seriesId = tvMatch.id,
-                    apiKey = tmdbApiKey,
-                    bearer = tmdbBearer
-                )
-            }.getOrNull()
-        } else null
-
-        val seasonsEps = details?.let {
-            listOfNotNull(
-                it.numberOfSeasons?.takeIf { s -> s > 0 }?.let { s -> "${s}S" },
-                it.numberOfEpisodes?.takeIf { e -> e > 0 }?.let { e -> "${e}E" }
-            ).joinToString(" ")
-        }.orEmpty()
-
-        return MovieEntity(
-            tmdbId = tvMatch?.id,
-            title = tvMatch?.name ?: cleanTitle,
-            mediaType = overrideMediaType,
-            year = tvMatch?.releaseYear()?.ifBlank { yearHint.orEmpty() } ?: yearHint.orEmpty(),
-            overview = tvMatch?.overview.orEmpty(),
-            posterUrl = tvMatch?.fullPosterUrl(),
-            backdropUrl = tvMatch?.fullBackdropUrl(),
-            rating = tvMatch?.voteAverage ?: 0.0,
-            genresCsv = details?.genres.orEmpty().joinToString(" • ") { it.name },
-            runtimeOrEpisodes = seasonsEps,
-            status = details?.status.orEmpty(),
-            tagline = details?.tagline.orEmpty(),
-            externalUrl = tvMatch?.id?.let { "https://www.themoviedb.org/tv/$it" }.orEmpty(),
-            sourceType = sourceType,
-            sourceLabel = sourceLabel
-        )
-    }
-
-    private suspend fun enrichMovie(
-        cleanTitle: String,
-        yearHint: String?,
-        tmdbKey: String,
-        tmdbApiKey: String?,
-        tmdbBearer: String?,
-        sourceType: String,
-        sourceLabel: String
-    ): MovieEntity {
-        val movieMatch = if (tmdbKey.isNotBlank()) {
-            runCatching {
-                tmdbApi.searchMovies(
-                    query = cleanTitle,
-                    apiKey = tmdbApiKey,
-                    bearer = tmdbBearer,
-                    year = yearHint?.take(4)
-                ).results.firstOrNull()
-            }.getOrNull()
-        } else null
-
-        val details = if (movieMatch != null && tmdbKey.isNotBlank()) {
-            runCatching {
-                tmdbApi.getMovieDetails(
-                    movieId = movieMatch.id,
-                    apiKey = tmdbApiKey,
-                    bearer = tmdbBearer
-                )
-            }.getOrNull()
-        } else null
-
-        val runtimeStr = details?.runtime?.takeIf { it > 0 }?.let { "${it}m" }.orEmpty()
-
-        return MovieEntity(
-            tmdbId = movieMatch?.id,
-            title = movieMatch?.title ?: cleanTitle,
-            mediaType = MediaType.MOVIE,
-            year = movieMatch?.releaseYear()?.ifBlank { yearHint.orEmpty() } ?: yearHint.orEmpty(),
-            overview = movieMatch?.overview.orEmpty(),
-            posterUrl = movieMatch?.fullPosterUrl(),
-            backdropUrl = movieMatch?.fullBackdropUrl(),
-            rating = movieMatch?.voteAverage ?: 0.0,
-            genresCsv = details?.genres.orEmpty().joinToString(" • ") { it.name },
-            runtimeOrEpisodes = runtimeStr,
-            status = details?.status.orEmpty(),
-            tagline = details?.tagline.orEmpty(),
-            externalUrl = movieMatch?.id?.let { "https://www.themoviedb.org/movie/$it" }.orEmpty(),
-            sourceType = sourceType,
-            sourceLabel = sourceLabel
-        )
-    }
-
     // --- Cleaner actions ---
 
     suspend fun keepScreenshot(id: Long) = db.screenshotDao().markKept(id)
 
     fun prepareDeviceDeleteIntent(uriString: String): PendingIntent? =
-        mediaScanner.trashScreenshot(uriString)
+        mediaScanner.createDeleteRequestOrDeleteDirectly(uriString)
 
     suspend fun confirmFileDeletedKeepData(id: Long) =
         db.screenshotDao().markFileDeletedKeepData(id)
 
     suspend fun undoKeep(id: Long) = db.screenshotDao().undoCleanerReview(id)
+
+    suspend fun deleteScreenshotById(id: Long) = db.screenshotDao().deleteById(id)
+
+    suspend fun clearAllTrashedScreenshots() = db.screenshotDao().clearAllTrashed()
+
+    suspend fun listDeviceImageFolders(): List<String> = mediaScanner.listImageFolders()
+
+    // --- Radar discovery (TMDb recommendations) ---
+
+    suspend fun fetchRadarRecommendations(library: List<MovieEntity>): Result<List<RadarRecommendation>> = runCatching {
+        val tmdbKey = apiKeyStore.getTmdbApiKey()
+        require(tmdbKey.isNotBlank()) { "Add and verify your TMDb key in Settings to use Radar." }
+        require(library.isNotEmpty()) { "Save at least one movie or show first to seed Radar." }
+
+        val (apiKey, bearer) = TmdbApiService.splitAuth(tmdbKey)
+        val savedTmdbIds = library.mapNotNull { it.tmdbId }.toSet()
+        val savedTitles = library.map { it.title.trim().lowercase() }.toSet()
+
+        val seeds = library.shuffled().take(5)
+
+        val fetchedLists = coroutineScope {
+            seeds.map { seed ->
+                async {
+                    var resolvedId = seed.tmdbId
+                    var mediaType = seed.mediaType
+
+                    if (resolvedId == null) {
+                        val movieHit = runCatching {
+                            tmdbApi.searchMovies(
+                                query = seed.title,
+                                apiKey = apiKey,
+                                bearer = bearer,
+                                year = seed.year.take(4).ifBlank { null }
+                            ).results.firstOrNull()
+                        }.getOrNull()
+                        if (movieHit != null) {
+                            resolvedId = movieHit.id
+                            mediaType = "movie"
+                        } else {
+                            val tvHit = runCatching {
+                                tmdbApi.searchTv(
+                                    query = seed.title,
+                                    apiKey = apiKey,
+                                    bearer = bearer
+                                ).results.firstOrNull()
+                            }.getOrNull()
+                            if (tvHit != null) {
+                                resolvedId = tvHit.id
+                                mediaType = "tv"
+                            }
+                        }
+                    }
+
+                    if (resolvedId == null) return@async emptyList<RadarRecommendation>()
+
+                    if (mediaType.equals("tv", ignoreCase = true)) {
+                        runCatching {
+                            tmdbApi.getTvRecommendations(
+                                seriesId = resolvedId,
+                                apiKey = apiKey,
+                                bearer = bearer
+                            ).results.map { dto ->
+                                RadarRecommendation(
+                                    tmdbId = dto.id,
+                                    mediaType = "tv",
+                                    title = dto.name,
+                                    year = dto.releaseYear(),
+                                    overview = dto.overview.orEmpty(),
+                                    posterUrl = dto.fullPosterUrl(),
+                                    backdropUrl = dto.fullBackdropUrl(),
+                                    rating = dto.voteAverage,
+                                    genres = dto.genres().ifEmpty { listOf("Series") },
+                                    basedOnTitle = seed.title
+                                )
+                            }
+                        }.getOrDefault(emptyList())
+                    } else {
+                        runCatching {
+                            tmdbApi.getMovieRecommendations(
+                                movieId = resolvedId,
+                                apiKey = apiKey,
+                                bearer = bearer
+                            ).results.map { dto ->
+                                RadarRecommendation(
+                                    tmdbId = dto.id,
+                                    mediaType = "movie",
+                                    title = dto.title,
+                                    year = dto.releaseYear(),
+                                    overview = dto.overview.orEmpty(),
+                                    posterUrl = dto.fullPosterUrl(),
+                                    backdropUrl = dto.fullBackdropUrl(),
+                                    rating = dto.voteAverage,
+                                    genres = dto.genres().ifEmpty { listOf("Featured") },
+                                    basedOnTitle = seed.title
+                                )
+                            }
+                        }.getOrDefault(emptyList())
+                    }
+                }
+            }.awaitAll()
+        }
+
+        fetchedLists
+            .flatten()
+            .filter { rec ->
+                rec.tmdbId !in savedTmdbIds &&
+                    rec.title.trim().lowercase() !in savedTitles &&
+                    !rec.posterUrl.isNullOrBlank()
+            }
+            .distinctBy { "${it.mediaType}_${it.tmdbId}" }
+            .sortedByDescending { it.rating }
+    }
+
+    suspend fun saveRadarRecommendation(rec: RadarRecommendation): Result<Boolean> = runCatching {
+        if (db.movieDao().findByTitle(rec.title) != null) return@runCatching false
+        db.movieDao().insert(
+            MovieEntity(
+                tmdbId = rec.tmdbId,
+                mediaType = rec.mediaType,
+                title = rec.title,
+                year = rec.year,
+                overview = rec.overview,
+                posterUrl = rec.posterUrl,
+                backdropUrl = rec.backdropUrl,
+                rating = rec.rating,
+                genresCsv = rec.genres.joinToString(" • "),
+                sourceType = "RADAR",
+                sourceLabel = "Based on ${rec.basedOnTitle}"
+            )
+        )
+        true
+    }
+
+    suspend fun fetchTmdbDetailsForMovie(movie: MovieEntity): Result<TmdbRichMovieDetails> = runCatching {
+        val tmdbKey = apiKeyStore.getTmdbApiKey()
+        require(tmdbKey.isNotBlank()) { "Add & verify your TMDb API key in Settings to load synopsis & cast." }
+        val (apiKey, bearer) = TmdbApiService.splitAuth(tmdbKey)
+
+        var resolvedId = movie.tmdbId
+        var resolvedMediaType = movie.mediaType
+
+        if (resolvedId == null) {
+            val movieHit = runCatching {
+                tmdbApi.searchMovies(
+                    query = movie.title,
+                    apiKey = apiKey,
+                    bearer = bearer,
+                    year = movie.year.take(4).ifBlank { null }
+                ).results.firstOrNull()
+            }.getOrNull()
+            if (movieHit != null) {
+                resolvedId = movieHit.id
+                resolvedMediaType = "movie"
+            } else {
+                val tvHit = runCatching {
+                    tmdbApi.searchTv(
+                        query = movie.title,
+                        apiKey = apiKey,
+                        bearer = bearer,
+                        year = movie.year.take(4).ifBlank { null }
+                    ).results.firstOrNull()
+                }.getOrNull()
+                if (tvHit != null) {
+                    resolvedId = tvHit.id
+                    resolvedMediaType = "tv"
+                }
+            }
+        }
+
+        val id = resolvedId ?: error("No matching TMDb entry found for \"${movie.title}\".")
+
+        if (resolvedMediaType == "tv") {
+            val tv = tmdbApi.getTvDetails(seriesId = id, apiKey = apiKey, bearer = bearer)
+            val seasonsText = tv.numberOfSeasons?.let { "$it Season${if (it == 1) "" else "s"}" }
+            val episodesText = tv.numberOfEpisodes?.let { "$it Ep${if (it == 1) "" else "s"}" }
+            val runtimeLabel = listOfNotNull(seasonsText, episodesText).joinToString(" • ")
+            val creator = tv.createdBy.joinToString(", ") { it.name }.ifBlank {
+                tv.credits?.crew?.firstOrNull { it.job == "Executive Producer" || it.job == "Director" }?.name.orEmpty()
+            }
+            val cast = tv.credits?.cast.orEmpty()
+                .take(12)
+                .map {
+                    TmdbCastMember(
+                        id = it.id,
+                        name = it.name,
+                        character = it.character.orEmpty(),
+                        profileUrl = it.fullProfileUrl()
+                    )
+                }
+            TmdbRichMovieDetails(
+                title = tv.name.ifBlank { movie.title },
+                tagline = tv.tagline.orEmpty(),
+                overview = tv.overview.orEmpty().ifBlank { movie.overview },
+                year = tv.firstAirDate?.take(4).orEmpty().ifBlank { movie.year },
+                runtimeLabel = runtimeLabel.ifBlank { movie.runtimeOrEpisodes },
+                genresLabel = tv.genres.joinToString(" • ") { it.name }.ifBlank { movie.genresCsv },
+                rating = if (tv.voteAverage > 0.0) tv.voteAverage else movie.rating,
+                status = tv.status.orEmpty(),
+                directorOrCreator = creator,
+                cast = cast,
+                backdropUrl = tv.fullBackdropUrl() ?: movie.backdropUrl,
+                posterUrl = tv.fullPosterUrl() ?: movie.posterUrl
+            )
+        } else {
+            val details = tmdbApi.getMovieDetails(movieId = id, apiKey = apiKey, bearer = bearer)
+            val runtimeLabel = details.runtime?.takeIf { it > 0 }?.let { mins ->
+                val h = mins / 60
+                val m = mins % 60
+                if (h > 0) "${h}h ${m}m" else "${m}m"
+            }.orEmpty()
+            val director = details.credits?.crew.orEmpty()
+                .filter { it.job.equals("Director", ignoreCase = true) }
+                .joinToString(", ") { it.name }
+            val cast = details.credits?.cast.orEmpty()
+                .take(12)
+                .map {
+                    TmdbCastMember(
+                        id = it.id,
+                        name = it.name,
+                        character = it.character.orEmpty(),
+                        profileUrl = it.fullProfileUrl()
+                    )
+                }
+            TmdbRichMovieDetails(
+                title = details.title.ifBlank { movie.title },
+                tagline = details.tagline.orEmpty(),
+                overview = details.overview.orEmpty().ifBlank { movie.overview },
+                year = details.releaseDate?.take(4).orEmpty().ifBlank { movie.year },
+                runtimeLabel = runtimeLabel.ifBlank { movie.runtimeOrEpisodes },
+                genresLabel = details.genres.joinToString(" • ") { it.name }.ifBlank { movie.genresCsv },
+                rating = if (details.voteAverage > 0.0) details.voteAverage else movie.rating,
+                status = details.status.orEmpty(),
+                directorOrCreator = director,
+                cast = cast,
+                backdropUrl = details.fullBackdropUrl() ?: movie.backdropUrl,
+                posterUrl = details.fullPosterUrl() ?: movie.posterUrl
+            )
+        }
+    }
 
     // --- List, Movie, Link, Calendar mutations ---
 
@@ -777,15 +818,22 @@ class SnapVaultRepository(
     suspend fun toggleListItem(id: Long, completed: Boolean) = db.listItemDao().setCompleted(id, completed)
     suspend fun deleteListItem(id: Long) = db.listItemDao().deleteById(id)
 
-    suspend fun syncEventToCalendar(event: CalendarEventEntity) {
+    suspend fun syncEventToCalendar(event: CalendarEventEntity): CalendarSyncResult {
         val deviceId = calendarHelper.insertEventDirectly(event)
         if (deviceId != null) {
             db.calendarEventDao().markSynced(event.id, deviceId)
-        } else {
-            val intent = calendarHelper.buildInsertCalendarIntent(event)
-            appContext.startActivity(intent)
-            db.calendarEventDao().markSynced(event.id, null)
+            return CalendarSyncResult.DIRECT_SYNCED
         }
+        val intent = calendarHelper.buildInsertCalendarIntent(event)
+        val launched = runCatching {
+            appContext.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (launched) {
+            db.calendarEventDao().markSynced(event.id, null)
+            return CalendarSyncResult.OPENED_CALENDAR_APP
+        }
+        return CalendarSyncResult.FAILED
     }
 
     suspend fun deleteCalendarEvent(id: Long) = db.calendarEventDao().deleteById(id)

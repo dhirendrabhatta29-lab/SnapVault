@@ -12,11 +12,6 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
-val keystoreProps = Properties().apply {
-    val f = rootProject.file("keystore.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
-}
-
 android {
     namespace = "com.snapvault.app"
     compileSdk = 35
@@ -25,8 +20,8 @@ android {
         applicationId = "com.snapvault.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "2.1.0"
+        versionCode = 7
+        versionName = "2.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -37,27 +32,13 @@ android {
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbKey\"")
     }
 
-    signingConfigs {
-        val storeFilePath = keystoreProps.getProperty("storeFile", "")
-        if (storeFilePath.isNotBlank() && rootProject.file(storeFilePath).exists()) {
-            create("release") {
-                storeFile = rootProject.file(storeFilePath)
-                storePassword = keystoreProps.getProperty("storePassword", "")
-                keyAlias = keystoreProps.getProperty("keyAlias", "")
-                keyPassword = keystoreProps.getProperty("keyPassword", "")
-            }
-        }
-    }
-
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -66,25 +47,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-
-    lint {
-        checkReleaseBuilds = false
     }
 
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
-    }
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -121,6 +96,9 @@ dependencies {
 
     // Image loading (screenshots + TMDb posters + OpenGraph thumbnails)
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // Live backdrop blur for floating navigation dock
+    implementation("dev.chrisbanes.haze:haze:1.5.4")
 
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")

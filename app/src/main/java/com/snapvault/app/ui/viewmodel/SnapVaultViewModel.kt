@@ -6,9 +6,11 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import androidx.work.WorkManager
 import com.snapvault.app.data.local.*
+import com.snapvault.app.data.repository.CalendarSyncResult
+import com.snapvault.app.data.repository.RadarRecommendation
 import com.snapvault.app.data.repository.SnapVaultRepository
+import com.snapvault.app.data.repository.TmdbRichMovieDetails
 import com.snapvault.app.data.worker.AutoScanScheduler
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -44,11 +46,14 @@ data class SnapVaultUiState(
     val autoScanIntervalMinutes: Long = 60L,
     val themeStyle: AppThemeStyle = AppThemeStyle.MATERIAL_EXPRESSIVE,
     val darkMode: AppDarkMode = AppDarkMode.SYSTEM,
-    val syncingLinkId: Long? = null,
-    val scanFolders: Set<String> = setOf("Screenshots"),
-    val availableFolders: List<String> = listOf("Screenshots"),
-    val lastBackgroundSyncMillis: Long = 0L,
-    val lastBackgroundSyncStatus: String = "Never run yet"
+    val availableFolders: List<String> = listOf(ApiKeyStore.DEFAULT_SCAN_FOLDER),
+    val selectedFolders: Set<String> = setOf(ApiKeyStore.DEFAULT_SCAN_FOLDER),
+    val radarItems: List<RadarRecommendation> = emptyList(),
+    val isRadarLoading: Boolean = false,
+    val radarError: String? = null,
+    val selectedMovieDetails: TmdbRichMovieDetails? = null,
+    val isMovieDetailsLoading: Boolean = false,
+    val movieDetailsError: String? = null
 )
 
 class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
@@ -80,6 +85,7 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
         val model = repo.apiKeyStore.getGeminiModel()
         val geminiVerified = hasGemini && repo.apiKeyStore.isGeminiVerified()
         val tmdbVerified = hasTmdb && repo.apiKeyStore.isTmdbVerified()
+        val savedFolders = repo.apiKeyStore.getSelectedFolders()
 
         return SnapVaultUiState(
             hasGeminiKey = hasGemini,
@@ -99,90 +105,51 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
             autoScanIntervalMinutes = repo.apiKeyStore.getAutoScanIntervalMinutes(),
             themeStyle = repo.apiKeyStore.getThemeStyle(),
             darkMode = repo.apiKeyStore.getDarkMode(),
-            scanFolders = repo.apiKeyStore.getScanFolders(),
-            availableFolders = repo.apiKeyStore.getScanFolders().toList().sorted(),
-            lastBackgroundSyncMillis = repo.apiKeyStore.getLastBackgroundSyncMillis(),
-            lastBackgroundSyncStatus = repo.apiKeyStore.getLastBackgroundSyncStatus()
+            availableFolders = savedFolders.toList().sorted(),
+            selectedFolders = savedFolders
         )
-    }
-
-    fun refreshDeviceFolders() {
-        viewModelScope.launch {
-            val folders = repo.listDeviceImageFolders()
-            val saved = repo.apiKeyStore.getScanFolders()
-            _uiState.update {
-                it.copy(
-                    availableFolders = (folders + saved).distinct().sorted(),
-                    scanFolders = saved
-                )
-            }
-        }
-    }
-
-    fun toggleScanFolder(folder: String) {
-        val current = _uiState.value.scanFolders.toMutableSet()
-        if (folder in current) {
-            if (current.size <= 1) {
-                _uiState.update { it.copy(statusMessage = "Keep at least one folder selected.") }
-                return
-            }
-            current.remove(folder)
-        } else {
-            current.add(folder)
-        }
-        repo.apiKeyStore.setScanFolders(current)
-        _uiState.update { it.copy(scanFolders = current) }
-    }
-
-    fun refreshBackgroundSyncInfo() {
-        _uiState.update {
-            it.copy(
-                lastBackgroundSyncMillis = repo.apiKeyStore.getLastBackgroundSyncMillis(),
-                lastBackgroundSyncStatus = repo.apiKeyStore.getLastBackgroundSyncStatus()
-            )
-        }
-    }
-
-    fun testBackgroundSyncNow(context: Context) {
-        AutoScanScheduler.runNow(context)
-        _uiState.update { it.copy(statusMessage = "Background sync triggered via WorkManager...") }
-        viewModelScope.launch {
-            val wm = WorkManager.getInstance(context.applicationContext)
-            wm.getWorkInfosForUniqueWorkFlow("snapvault_one_off_test_scan")
-                .takeWhile { infos ->
-                    val state = infos.firstOrNull()?.state
-                    state == null || !state.isFinished
-                }
-                .collect()
-            refreshBackgroundSyncInfo()
-            _uiState.update {
-                it.copy(statusMessage = "Background sync: ${repo.apiKeyStore.getLastBackgroundSyncStatus()}")
-            }
-        }
     }
 
     fun getGeminiApiKey(): String = repo.apiKeyStore.getGeminiApiKey()
     fun getTmdbApiKey(): String = repo.apiKeyStore.getTmdbApiKey()
 
-    fun selectGeminiModel(model: String) {
+    fun setGeminiModel(model: String) {
         val clean = model.trim()
         if (clean.isBlank()) return
-        val changed = clean != _uiState.value.geminiModel
         repo.apiKeyStore.setGeminiModel(clean)
-        if (changed && repo.apiKeyStore.isGeminiVerified()) {
-            repo.apiKeyStore.setGeminiVerified(false)
-        }
         _uiState.update { state ->
-            val updatedStatus = if (changed && state.geminiKeyStatus.status == VerificationStatus.VERIFIED) {
-                KeyStatusUi(VerificationStatus.UNVERIFIED, "Selected $clean — tap Save & Verify to test")
+            val updatedDetail = if (state.geminiKeyStatus.status == VerificationStatus.VERIFIED) {
+                "Verified • Model: $clean"
             } else {
-                state.geminiKeyStatus
+                state.geminiKeyStatus.detail
             }
             state.copy(
                 geminiModel = clean,
-                geminiKeyStatus = updatedStatus
+                geminiKeyStatus = state.geminiKeyStatus.copy(detail = updatedDetail)
             )
         }
+    }
+
+    fun loadDeviceFolders() {
+        viewModelScope.launch {
+            val discovered = repo.listDeviceImageFolders()
+            val selected = repo.apiKeyStore.getSelectedFolders()
+            val merged = (discovered + selected).distinct()
+            _uiState.update {
+                it.copy(availableFolders = merged, selectedFolders = selected)
+            }
+        }
+    }
+
+    fun toggleScanFolder(folder: String) {
+        val current = _uiState.value.selectedFolders.toMutableSet()
+        if (folder in current) {
+            if (current.size > 1) current.remove(folder)
+        } else {
+            current.add(folder)
+        }
+        repo.apiKeyStore.setSelectedFolders(current)
+        _uiState.update { it.copy(selectedFolders = current) }
     }
 
     fun verifyAndSaveGeminiKey(rawKey: String) {
@@ -258,16 +225,16 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
     fun scanAndAnalyzeScreenshots() {
         if (_uiState.value.isScanning) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isScanning = true, statusMessage = "Syncing screenshots & links...") }
+            _uiState.update { it.copy(isScanning = true) }
             val result = repo.syncAndAnalyzeScreenshots()
             result.fold(
                 onSuccess = { count ->
                     val activeModel = repo.apiKeyStore.getGeminiModel()
                     val msg = when {
                         repo.apiKeyStore.getGeminiApiKey().isBlank() ->
-                            "Gallery & links synced. Open Settings to add & verify your Gemini API key."
-                        count == 0 -> "Screenshots & links synced. Everything is up to date!"
-                        else -> "Analyzed $count item${if (count == 1) "" else "s"} using $activeModel."
+                            "Gallery synced • Add Gemini key in Settings"
+                        count == 0 -> "Screenshots synced • Up to date"
+                        else -> "Analyzed $count screenshot${if (count == 1) "" else "s"} ($activeModel)"
                     }
                     _uiState.update {
                         it.copy(
@@ -289,82 +256,12 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
         }
     }
 
-    fun rescanAllScreenshots() {
-        if (_uiState.value.isScanning) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isScanning = true, statusMessage = "Re-analyzing all active items with Gemini...") }
-            repo.rescanAllScreenshots().fold(
-                onSuccess = { count ->
-                    val activeModel = repo.apiKeyStore.getGeminiModel()
-                    val msg = when {
-                        repo.apiKeyStore.getGeminiApiKey().isBlank() ->
-                            "Add & verify your Gemini API key in Settings first."
-                        count == 0 -> "No active screenshots or photos to rescan."
-                        else -> "Re-analyzed $count item${if (count == 1) "" else "s"} using $activeModel."
-                    }
-                    _uiState.update {
-                        it.copy(
-                            isScanning = false,
-                            geminiModel = activeModel,
-                            statusMessage = msg
-                        )
-                    }
-                },
-                onFailure = { err ->
-                    _uiState.update {
-                        it.copy(
-                            isScanning = false,
-                            statusMessage = "Rescan failed: ${err.localizedMessage ?: "Unknown error"}"
-                        )
-                    }
-                }
-            )
-        }
-    }
-
-    fun ingestPickedPhotos(uris: List<Uri>) {
-        if (uris.isEmpty() || _uiState.value.isScanning) return
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isScanning = true,
-                    statusMessage = "Importing ${uris.size} photo${if (uris.size == 1) "" else "s"}..."
-                )
-            }
-            repo.ingestPickedPhotos(uris).fold(
-                onSuccess = { count ->
-                    val hasKey = repo.apiKeyStore.getGeminiApiKey().isNotBlank()
-                    val msg = when {
-                        count == 0 -> "Selected photos are already in SnapVault."
-                        !hasKey -> "Imported $count photo${if (count == 1) "" else "s"}. Add Gemini API key in Settings to analyze."
-                        else -> "Imported & analyzed $count photo${if (count == 1) "" else "s"}."
-                    }
-                    _uiState.update {
-                        it.copy(
-                            isScanning = false,
-                            geminiModel = repo.apiKeyStore.getGeminiModel(),
-                            statusMessage = msg
-                        )
-                    }
-                },
-                onFailure = { err ->
-                    _uiState.update {
-                        it.copy(
-                            isScanning = false,
-                            statusMessage = "Photo import failed: ${err.localizedMessage ?: "Unknown error"}"
-                        )
-                    }
-                }
-            )
-        }
-    }
-
     fun analyzeSingleScreenshot(screenshot: ScreenshotEntity) {
         viewModelScope.launch {
             _uiState.update { it.copy(isScanning = true) }
             repo.analyzeSingleScreenshot(screenshot).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(isScanning = false, statusMessage = "Screenshot analyzed!") }
+                    _uiState.update { it.copy(isScanning = false, statusMessage = "Screenshot analyzed") }
                 },
                 onFailure = { err ->
                     _uiState.update { it.copy(isScanning = false, statusMessage = err.localizedMessage ?: "Analysis failed") }
@@ -376,11 +273,11 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
     fun ingestSharedLink(rawText: String) {
         if (rawText.isBlank()) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isScanning = true, statusMessage = "Analyzing shared link...") }
+            _uiState.update { it.copy(isScanning = true) }
             repo.ingestSharedLink(rawText).fold(
                 onSuccess = { link ->
                     _uiState.update {
-                        it.copy(isScanning = false, statusMessage = "Saved \"${link.title}\" to Links & data pool.")
+                        it.copy(isScanning = false, statusMessage = "Saved \"${link.title}\"")
                     }
                 },
                 onFailure = { err ->
@@ -394,19 +291,19 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
 
     fun ingestSharedImage(uri: Uri) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isScanning = true, statusMessage = "Analyzing shared image...") }
+            _uiState.update { it.copy(isScanning = true) }
             repo.ingestSharedImage(uri).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(isScanning = false, statusMessage = "Shared image added to SnapVault.") }
+                    _uiState.update { it.copy(isScanning = false, statusMessage = "Shared image added") }
                 },
                 onFailure = { err ->
-                    _uiState.update { it.copy(isScanning = false, statusMessage = "Image import failed: ${err.localizedMessage}") }
+                    _uiState.update { it.copy(isScanning = false, statusMessage = "Import failed: ${err.localizedMessage}") }
                 }
             )
         }
     }
 
-    // --- Cleaner swipe actions ---
+    // --- Cleaner & Trash actions ---
 
     fun swipeRightKeep(screenshot: ScreenshotEntity) {
         viewModelScope.launch {
@@ -425,7 +322,7 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
             } else {
                 repo.confirmFileDeletedKeepData(screenshot.id)
                 _uiState.update {
-                    it.copy(statusMessage = "Moved to Trash. Extracted movies & lists are still saved!")
+                    it.copy(statusMessage = "Trashed file • Extracted data kept")
                 }
             }
         }
@@ -438,7 +335,7 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
             viewModelScope.launch {
                 repo.confirmFileDeletedKeepData(pending.screenshotId)
                 _uiState.update {
-                    it.copy(statusMessage = "Moved to Trash. Extracted data stays saved in SnapVault!")
+                    it.copy(statusMessage = "Trashed file • Extracted data kept")
                 }
             }
         }
@@ -448,7 +345,74 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
         val id = _uiState.value.lastKeptScreenshotId ?: return
         viewModelScope.launch {
             repo.undoKeep(id)
-            _uiState.update { it.copy(lastKeptScreenshotId = null, statusMessage = "Restored last screenshot to cleaner.") }
+            _uiState.update { it.copy(lastKeptScreenshotId = null, statusMessage = "Restored to cleaner") }
+        }
+    }
+
+    fun deleteScreenshotFromTrash(id: Long) = viewModelScope.launch {
+        repo.deleteScreenshotById(id)
+        _uiState.update { it.copy(statusMessage = "Removed trashed log") }
+    }
+
+    fun clearAllTrashedScreenshots() = viewModelScope.launch {
+        repo.clearAllTrashedScreenshots()
+        _uiState.update { it.copy(statusMessage = "Cleared all trashed logs") }
+    }
+
+    // --- Radar discovery ---
+
+    fun refreshRadar(force: Boolean = false) {
+        val state = _uiState.value
+        if (state.isRadarLoading) return
+        if (!force && state.radarItems.isNotEmpty()) return
+
+        val library = movies.value
+        if (library.isEmpty()) {
+            _uiState.update { it.copy(radarItems = emptyList(), radarError = null, isRadarLoading = false) }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRadarLoading = true, radarError = null) }
+            repo.fetchRadarRecommendations(library).fold(
+                onSuccess = { items ->
+                    _uiState.update {
+                        it.copy(
+                            radarItems = items,
+                            isRadarLoading = false,
+                            radarError = if (items.isEmpty()) "No fresh recommendations found yet — tap refresh to try other titles." else null
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isRadarLoading = false,
+                            radarError = err.localizedMessage ?: "Failed to load Radar recommendations"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun saveRadarRecommendation(rec: RadarRecommendation) {
+        viewModelScope.launch {
+            repo.saveRadarRecommendation(rec).fold(
+                onSuccess = { added ->
+                    _uiState.update { state ->
+                        state.copy(
+                            radarItems = state.radarItems.filterNot { it.tmdbId == rec.tmdbId && it.mediaType == rec.mediaType },
+                            statusMessage = if (added) "Added \"${rec.title}\" to Library" else "\"${rec.title}\" already in Library"
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(statusMessage = err.localizedMessage ?: "Could not add title")
+                    }
+                }
+            )
         }
     }
 
@@ -460,6 +424,47 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
 
     fun deleteMovie(id: Long) = viewModelScope.launch { repo.deleteMovie(id) }
 
+    fun loadMovieDetails(movie: MovieEntity) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    selectedMovieDetails = null,
+                    isMovieDetailsLoading = true,
+                    movieDetailsError = null
+                )
+            }
+            repo.fetchTmdbDetailsForMovie(movie).fold(
+                onSuccess = { details ->
+                    _uiState.update {
+                        it.copy(
+                            selectedMovieDetails = details,
+                            isMovieDetailsLoading = false,
+                            movieDetailsError = null
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isMovieDetailsLoading = false,
+                            movieDetailsError = err.localizedMessage ?: "Failed to load TMDb details"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun clearMovieDetails() {
+        _uiState.update {
+            it.copy(
+                selectedMovieDetails = null,
+                isMovieDetailsLoading = false,
+                movieDetailsError = null
+            )
+        }
+    }
+
     fun addManualListItem(listType: String, title: String, hint: String) = viewModelScope.launch {
         repo.addManualListItem(listType, title, hint)
     }
@@ -470,38 +475,19 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
 
     fun deleteListItem(id: Long) = viewModelScope.launch { repo.deleteListItem(id) }
 
+    fun hasCalendarPermission(): Boolean = repo.calendarHelper.hasCalendarWritePermission()
+
     fun syncEventToCalendar(event: CalendarEventEntity) = viewModelScope.launch {
-        repo.syncEventToCalendar(event)
-        _uiState.update { it.copy(statusMessage = "Added \"${event.title}\" to your calendar.") }
+        val msg = when (repo.syncEventToCalendar(event)) {
+            CalendarSyncResult.DIRECT_SYNCED -> "Added \"${event.title}\" to device calendar"
+            CalendarSyncResult.OPENED_CALENDAR_APP -> "Opened Calendar app for \"${event.title}\""
+            CalendarSyncResult.FAILED -> "No Calendar app available to save event"
+        }
+        _uiState.update { it.copy(statusMessage = msg) }
     }
 
     fun deleteCalendarEvent(id: Long) = viewModelScope.launch { repo.deleteCalendarEvent(id) }
     fun deleteLink(id: Long) = viewModelScope.launch { repo.deleteLink(id) }
-
-    fun syncLink(link: SavedLinkEntity) {
-        if (_uiState.value.syncingLinkId != null) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(syncingLinkId = link.id) }
-            repo.analyzeSingleLink(link).fold(
-                onSuccess = { updated ->
-                    _uiState.update {
-                        it.copy(
-                            syncingLinkId = null,
-                            statusMessage = "Synced \"${updated.title}\"!"
-                        )
-                    }
-                },
-                onFailure = { err ->
-                    _uiState.update {
-                        it.copy(
-                            syncingLinkId = null,
-                            statusMessage = err.localizedMessage ?: "Link sync failed"
-                        )
-                    }
-                }
-            )
-        }
-    }
 
     class Factory(private val repo: SnapVaultRepository) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")

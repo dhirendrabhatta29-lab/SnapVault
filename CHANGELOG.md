@@ -2,6 +2,30 @@
 
 All notable changes to **SnapVault** are documented in this file.
 
+## [2.2.0] - 2026-12-01
+
+### Added
+- **Radar Discovery Screen (`RadarScreen`)**: Added a dedicated genre-filterable movie & TV discovery feed (`All`, `Action`, `Adventure`, `Comedy`, `Crime`, `Drama`, `Horror`, `Mystery`, `Romance`, `Sci-Fi`, `Thriller`) backed by TMDb endpoints with floating live-blur genre chips, one-tap refresh, and instant add-to-library support.
+- **Dedicated Lists & Events Tab (`ListsScreen`)**: Brought back **Shopping**, **To-Dos**, and **Calendar Events** into a dedicated tab next to Radar with floating live-blur segmented controls, a floating `+ Add` blur pill, and live device calendar sync indicators.
+- **Shopping Showcase Cards with Product Images**: Added `imageUrl` (`ListItemEntity`, Room `version = 4` with `MIGRATION_3_4`) and automatic image resolution from source screenshots and OpenGraph link thumbnails, displayed in a large left-thumbnail showcase card layout with full-screen image preview dialog and quick `X` delete action.
+- **Rich TMDb Movie & TV Detail Sheet (`HomeScreen`)**: Tapping any movie or series from **Watch Next** or **All Movies** now fetches live TMDb `/3/movie/{id}` or `/3/tv/{id}` (`append_to_response=credits`) details to display backdrop artwork, tagline, runtime/seasons, genres, status, director/creator, full synopsis, and a horizontal **Cast** row with actor portraits and character names (removing Gemini extraction source text).
+- **Global Dynamic Poster Ambient Blur (`MainActivity`)**: Extended the active Watch Next movie artwork blur across **all screens** (`Home`, `Radar`, `Lists & Events`, `Gallery`, `Cleaner`, `Links`, `Settings`) with boosted brightness/saturation `ColorMatrix` and a lighter scrim so every page shares rich, cohesive ambient color.
+
+### Changed
+- **Haze Live Backdrop Blur (`dev.chrisbanes.haze:haze:1.5.4`)**: Replaced tinted pill backgrounds on the floating bottom navigation dock, **Lists & Events** header/tabs, and **Radar** refresh/genre chips with true real-time glassmorphism blur (`snapBlurStyle()`, `snapBlurBorder()`), layered cleanly above `.hazeSource` content.
+- **Home & Cleaner Visual Polish**:
+  - Removed `"Pull to reshuffle"` and `"Powered by TMDb"` labels from `HomeScreen`.
+  - Switched the Home Settings action to a clean, bold `Icons.Filled.Settings` icon without a surrounding circle container.
+  - Removed the `"Swipe left to free space..."` reassurance banner from `CleanerScreen`.
+- **Single Unified 3-Card App Icon (`snapvault_icon.svg`)**: Replaced all generated adaptive launcher icons (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`) exclusively with the custom 3-card stacked logo, scaled to `0.70` inside the safe adaptive zone so circular/squircle masks in the Android Share Sheet and launcher never clip corners.
+- **Share Sheet & Calendar Sync Hardening**:
+  - Added `ACTION_SEND` (`text/*`, `image/*`), `ACTION_SEND_MULTIPLE` (`image/*`), `ClipData` URI fallback, and persistent local copying (`filesDir/shared_imports/`) in `MainActivity` + `SnapVaultRepository`, plus Direct Share priority via `shortcuts.xml` (`ShortcutManagerCompat`).
+  - Improved `CalendarHelper` event insertion and runtime calendar permission synchronization.
+
+### Fixed
+- **Startup & Migration Stability**: Fixed Room schema migration crashes (`MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_1_3`, `MIGRATION_3_4`) and `ShoppingShowcaseCard` button overlap by removing the redundant circular select button next to the delete `X` icon.
+- **Version Bump**: Updated `versionCode` to `7` and `versionName` to `"2.2.0"`.
+
 ## [2.1.0] - 2026-11-28
 
 ### Changed

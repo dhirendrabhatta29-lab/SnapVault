@@ -7,40 +7,59 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.snapvault.app.data.local.AppThemeStyle
-import com.snapvault.app.data.repository.ShareShortcutHelper
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.snapvault.app.data.local.CalendarEventEntity
+import com.snapvault.app.ui.components.MinimalScanToast
 import com.snapvault.app.ui.screens.*
 import com.snapvault.app.ui.theme.*
 import com.snapvault.app.ui.viewmodel.SnapVaultViewModel
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 
-private enum class NavTab(val label: String, val icon: ImageVector) {
+private enum class NavTab(val contentDesc: String, val icon: ImageVector) {
     HOME("Home", Icons.Default.Home),
+    RADAR("Radar", Icons.Default.Explore),
+    LISTS("Lists", Icons.Default.Checklist),
     SCREENSHOTS("Gallery", Icons.Default.PhotoLibrary),
     CLEANER("Cleaner", Icons.Default.AutoFixHigh),
     LINKS("Links", Icons.Default.Link)
@@ -63,69 +82,96 @@ class MainActivity : ComponentActivity() {
                 themeStyle = uiState.themeStyle,
                 darkMode = uiState.darkMode
             ) {
-                val isDark = LocalIsDarkTheme.current
-                DisposableEffect(isDark) {
-                    enableEdgeToEdge(
-                        statusBarStyle = if (isDark) {
-                            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                        } else {
-                            SystemBarStyle.light(
-                                android.graphics.Color.TRANSPARENT,
-                                android.graphics.Color.TRANSPARENT
-                            )
-                        },
-                        navigationBarStyle = if (isDark) {
-                            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                        } else {
-                            SystemBarStyle.light(
-                                android.graphics.Color.TRANSPARENT,
-                                android.graphics.Color.TRANSPARENT
-                            )
-                        }
-                    )
-                    onDispose {}
-                }
-
-                SnapVaultBackdrop {
-                    SnapVaultRoot(viewModel = viewModel)
-                }
+                SnapVaultRoot(viewModel = viewModel)
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIncomingShareIntent(intent)
     }
 
     private fun handleIncomingShareIntent(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND) return
-        ShareShortcutHelper.publishDirectShareShortcut(this)
-        val type = intent.type ?: return
-        when {
-            type.startsWith("text/") -> {
-                val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-                if (sharedText.isNotBlank()) {
-                    viewModel.ingestSharedLink(sharedText)
+        if (intent == null) return
+        when (intent.action) {
+            Intent.ACTION_SEND -> {
+                val type = intent.type.orEmpty().lowercase()
+                val streamUri = extractSingleStreamUri(intent)
+                val sharedText = extractSharedText(intent)
+                when {
+                    type.startsWith("image/") -> {
+                        if (streamUri != null) viewModel.ingestSharedImage(streamUri)
+                    }
+                    type.startsWith("text/") -> {
+                        if (sharedText.isNotBlank()) viewModel.ingestSharedLink(sharedText)
+                    }
+                    else -> {
+                        val resolvedMime = streamUri?.let { contentResolver.getType(it)?.lowercase() }.orEmpty()
+                        when {
+                            streamUri != null && (resolvedMime.startsWith("image/") || sharedText.isBlank()) -> {
+                                viewModel.ingestSharedImage(streamUri)
+                            }
+                            sharedText.isNotBlank() -> {
+                                viewModel.ingestSharedLink(sharedText)
+                            }
+                        }
+                    }
                 }
             }
-            type.startsWith("image/") -> {
-                val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val uris = extractMultipleStreamUris(intent)
+                if (uris.isNotEmpty()) {
+                    uris.forEach { uri -> viewModel.ingestSharedImage(uri) }
                 } else {
-                    @Suppress("DEPRECATION")
-                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
-                }
-                if (uri != null) {
-                    viewModel.ingestSharedImage(uri)
-                }
-            }
-            type.startsWith("video/") -> {
-                val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-                if (sharedText.isNotBlank()) {
-                    viewModel.ingestSharedLink(sharedText)
+                    val sharedText = extractSharedText(intent)
+                    if (sharedText.isNotBlank()) {
+                        viewModel.ingestSharedLink(sharedText)
+                    }
                 }
             }
+        }
+    }
+
+    private fun extractSingleStreamUri(intent: Intent): Uri? {
+        val extraUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
+        return extraUri ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+    }
+
+    private fun extractMultipleStreamUris(intent: Intent): List<Uri> {
+        val collected = LinkedHashSet<Uri>()
+        val extraList: ArrayList<Uri>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+        }
+        extraList?.let { collected.addAll(it) }
+        intent.clipData?.let { clip ->
+            for (i in 0 until clip.itemCount) {
+                clip.getItemAt(i)?.uri?.let { collected.add(it) }
+            }
+        }
+        return collected.toList()
+    }
+
+    private fun extractSharedText(intent: Intent): String {
+        val extraText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty().trim()
+        val extraSubject = intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty().trim()
+        val clipText = intent.clipData?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().trim()
+        val primary = extraText.ifBlank { clipText }
+        return when {
+            primary.isNotBlank() && extraSubject.isNotBlank() && !primary.contains(extraSubject) ->
+                "$extraSubject\n$primary"
+            primary.isNotBlank() -> primary
+            else -> extraSubject
         }
     }
 }
@@ -135,6 +181,9 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
     val context = LocalContext.current
     var activeTab by remember { mutableStateOf(NavTab.HOME) }
     var showSettingsPage by remember { mutableStateOf(false) }
+    var dockVisible by remember { mutableStateOf(true) }
+    var activeHomePosterUrl by remember { mutableStateOf<String?>(null) }
+    val hazeState = remember { HazeState() }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val screenshots by viewModel.screenshots.collectAsStateWithLifecycle()
@@ -143,8 +192,6 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
     val listItems by viewModel.listItems.collectAsStateWithLifecycle()
     val calendarEvents by viewModel.calendarEvents.collectAsStateWithLifecycle()
     val savedLinks by viewModel.savedLinks.collectAsStateWithLifecycle()
-
-    val snackbarHostState = remember { SnackbarHostState() }
 
     BackHandler(enabled = showSettingsPage) {
         showSettingsPage = false
@@ -159,10 +206,7 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
 
     fun requestPermissionsAndScan() {
         val perms = buildList {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                add(Manifest.permission.READ_MEDIA_IMAGES)
-                add(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 add(Manifest.permission.READ_MEDIA_IMAGES)
             } else {
                 add(Manifest.permission.READ_EXTERNAL_STORAGE)
@@ -173,30 +217,30 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
         permissionsLauncher.launch(perms)
     }
 
-    // Multi-image Photo Picker (imports any camera photos, posters, receipts, downloads)
-    val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 20)
-    ) { uris ->
-        if (uris.isNotEmpty()) {
-            uris.forEach { uri ->
-                runCatching {
-                    context.contentResolver.takePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
-                }
-            }
-            viewModel.ingestPickedPhotos(uris)
+    // Runtime permissions for Calendar sync from ListsScreen
+    var pendingCalendarSync by remember { mutableStateOf<CalendarEventEntity?>(null) }
+    val calendarPermissionsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        val pending = pendingCalendarSync
+        pendingCalendarSync = null
+        if (pending != null) {
+            viewModel.syncEventToCalendar(pending)
         }
     }
 
-    fun openPhotoPicker() {
-        photoPickerLauncher.launch(
-            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-        )
+    fun requestCalendarAndSync(event: CalendarEventEntity) {
+        if (viewModel.hasCalendarPermission()) {
+            viewModel.syncEventToCalendar(event)
+        } else {
+            pendingCalendarSync = event
+            calendarPermissionsLauncher.launch(
+                arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+            )
+        }
     }
 
-    // Android 11+ scoped storage trash confirmation launcher
+    // Android 11+ scoped storage delete confirmation launcher
     val deleteLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
@@ -209,160 +253,313 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
         deleteLauncher.launch(req)
     }
 
-    LaunchedEffect(uiState.statusMessage) {
-        val msg = uiState.statusMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
-        viewModel.clearStatusMessage()
-    }
-
-    if (showSettingsPage) {
-        LaunchedEffect(Unit) {
-            viewModel.refreshBackgroundSyncInfo()
+    LaunchedEffect(activeTab, uiState.hasTmdbKey, movies.size) {
+        if (activeTab == NavTab.RADAR && uiState.hasTmdbKey && movies.isNotEmpty()) {
+            viewModel.refreshRadar(force = false)
         }
-        SettingsScreen(
-            initialGeminiKey = viewModel.getGeminiApiKey(),
-            initialTmdbKey = viewModel.getTmdbApiKey(),
-            selectedGeminiModel = uiState.geminiModel,
-            geminiStatus = uiState.geminiKeyStatus,
-            tmdbStatus = uiState.tmdbKeyStatus,
-            autoScanEnabled = uiState.autoScanEnabled,
-            autoScanIntervalMinutes = uiState.autoScanIntervalMinutes,
-            themeStyle = uiState.themeStyle,
-            darkMode = uiState.darkMode,
-            isScanning = uiState.isScanning,
-            scanFolders = uiState.scanFolders,
-            availableFolders = uiState.availableFolders,
-            lastBackgroundSyncMillis = uiState.lastBackgroundSyncMillis,
-            lastBackgroundSyncStatus = uiState.lastBackgroundSyncStatus,
-            snackbarHostState = snackbarHostState,
-            onBack = { showSettingsPage = false },
-            onScanNew = ::requestPermissionsAndScan,
-            onImportPhotos = ::openPhotoPicker,
-            onRescanAll = viewModel::rescanAllScreenshots,
-            onLoadFolders = viewModel::refreshDeviceFolders,
-            onToggleScanFolder = viewModel::toggleScanFolder,
-            onVerifyGemini = viewModel::verifyAndSaveGeminiKey,
-            onSelectGeminiModel = viewModel::selectGeminiModel,
-            onVerifyTmdb = viewModel::verifyAndSaveTmdbKey,
-            onUpdateAutoScan = { enabled, mins -> viewModel.updateAutoScan(context, enabled, mins) },
-            onTestBackgroundSync = { viewModel.testBackgroundSyncNow(context) },
-            onSelectThemeStyle = viewModel::setThemeStyle,
-            onSelectDarkMode = viewModel::setDarkMode
-        )
-        return
     }
 
-    val themeStyle = LocalAppThemeStyle.current
-    val isDark = LocalIsDarkTheme.current
+    val dockNestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < -12f) {
+                    dockVisible = false
+                } else if (available.y > 12f) {
+                    dockVisible = true
+                }
+                return Offset.Zero
+            }
+        }
+    }
 
-    val navItemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = MaterialTheme.colorScheme.onBackground,
-        selectedTextColor = MaterialTheme.colorScheme.onBackground,
-        indicatorColor = Color.Transparent,
-        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-
-    Scaffold(
-        containerColor = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onBackground,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            if (themeStyle == AppThemeStyle.LIQUID_GLASS) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.72f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    border = snapCardBorder(),
-                    tonalElevation = 0.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 10.dp)
-                ) {
-                    NavigationBar(
-                        containerColor = Color.Transparent,
-                        tonalElevation = 0.dp,
-                        modifier = Modifier.clip(RoundedCornerShape(999.dp))
-                    ) {
-                        NavTab.entries.forEach { tab ->
-                            NavigationBarItem(
-                                selected = activeTab == tab,
-                                onClick = { activeTab = tab },
-                                icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                label = { Text(tab.label, maxLines = 1) },
-                                colors = navItemColors
-                            )
-                        }
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Layer 0 (zIndex = 0f): Ambient theme backdrop + global dynamic movie artwork blur
+        SnapVaultBackdrop(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = hazeState, zIndex = 0f)
+        ) {
+            val isDark = LocalIsDarkTheme.current
+            val ambientPosterUrl = activeHomePosterUrl
+                ?: movies.firstOrNull()?.let { it.posterUrl ?: it.backdropUrl }
+            val vividColorFilter = remember {
+                val matrix = ColorMatrix().apply { setToSaturation(1.30f) }
+                val values = matrix.values
+                // Subtle luminosity lift so blurred poster colors glow cleanly across every page
+                values[0] *= 1.12f; values[1] *= 1.12f; values[2] *= 1.12f; values[4] += 10f
+                values[5] *= 1.12f; values[6] *= 1.12f; values[7] *= 1.12f; values[9] += 10f
+                values[10] *= 1.12f; values[11] *= 1.12f; values[12] *= 1.12f; values[14] += 10f
+                ColorFilter.colorMatrix(matrix)
+            }
+            Crossfade(
+                targetState = ambientPosterUrl,
+                animationSpec = tween(durationMillis = 550),
+                label = "globalAmbientBackdrop"
+            ) { posterUrl ->
+                if (!posterUrl.isNullOrBlank()) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(posterUrl)
+                                .size(160)
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            colorFilter = vividColorFilter,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .blur(
+                                    radius = 58.dp,
+                                    edgeTreatment = BlurredEdgeTreatment.Rectangle
+                                )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = if (isDark) {
+                                            listOf(
+                                                Color(0xFF0A1020).copy(alpha = 0.16f),
+                                                Color(0xFF080D1B).copy(alpha = 0.32f),
+                                                Color(0xFF060A14).copy(alpha = 0.54f)
+                                            )
+                                        } else {
+                                            listOf(
+                                                Color.White.copy(alpha = 0.24f),
+                                                Color(0xFFEAF3FC).copy(alpha = 0.40f),
+                                                Color(0xFFEAF3FC).copy(alpha = 0.60f)
+                                            )
+                                        }
+                                    )
+                                )
+                        )
                     }
                 }
-            } else {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+            }
+        }
+
+        // Layer 1: Active screen content (screens with internal blur pills manage their own hazeSource at zIndex = 1f)
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+            if (showSettingsPage) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .hazeSource(state = hazeState, zIndex = 1f)
+                ) {
+                    SettingsScreen(
+                        initialGeminiKey = viewModel.getGeminiApiKey(),
+                        initialTmdbKey = viewModel.getTmdbApiKey(),
+                        geminiModel = uiState.geminiModel,
+                        geminiStatus = uiState.geminiKeyStatus,
+                        tmdbStatus = uiState.tmdbKeyStatus,
+                        autoScanEnabled = uiState.autoScanEnabled,
+                        autoScanIntervalMinutes = uiState.autoScanIntervalMinutes,
+                        isScanning = uiState.isScanning,
+                        availableFolders = uiState.availableFolders,
+                        selectedFolders = uiState.selectedFolders,
+                        themeStyle = uiState.themeStyle,
+                        darkMode = uiState.darkMode,
+                        onBack = { showSettingsPage = false },
+                        onVerifyGemini = viewModel::verifyAndSaveGeminiKey,
+                        onVerifyTmdb = viewModel::verifyAndSaveTmdbKey,
+                        onSelectGeminiModel = viewModel::setGeminiModel,
+                        onScanNow = ::requestPermissionsAndScan,
+                        onOpenFolderPicker = viewModel::loadDeviceFolders,
+                        onToggleFolder = viewModel::toggleScanFolder,
+                        onUpdateAutoScan = { enabled, mins -> viewModel.updateAutoScan(context, enabled, mins) },
+                        onSelectThemeStyle = viewModel::setThemeStyle,
+                        onSelectDarkMode = viewModel::setDarkMode
                     )
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        contentColor = MaterialTheme.colorScheme.onBackground,
-                        tonalElevation = 0.dp
-                    ) {
-                        NavTab.entries.forEach { tab ->
-                            NavigationBarItem(
-                                selected = activeTab == tab,
-                                onClick = { activeTab = tab },
-                                icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                label = { Text(tab.label, maxLines = 1) },
-                                colors = navItemColors
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(dockNestedScrollConnection)
+                        .statusBarsPadding()
+                ) {
+                    when (activeTab) {
+                        NavTab.HOME -> Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .hazeSource(state = hazeState, zIndex = 1f)
+                        ) {
+                            HomeScreen(
+                                movies = movies,
+                                hasGeminiKey = uiState.hasGeminiKey,
+                                selectedMovieDetails = uiState.selectedMovieDetails,
+                                isMovieDetailsLoading = uiState.isMovieDetailsLoading,
+                                movieDetailsError = uiState.movieDetailsError,
+                                onOpenSettings = { showSettingsPage = true },
+                                onToggleMovieWatched = viewModel::toggleMovieWatched,
+                                onDeleteMovie = viewModel::deleteMovie,
+                                onLoadMovieDetails = viewModel::loadMovieDetails,
+                                onClearMovieDetails = viewModel::clearMovieDetails,
+                                onHeroPosterChanged = { activeHomePosterUrl = it }
+                            )
+                        }
+
+                        NavTab.RADAR -> RadarScreen(
+                            items = uiState.radarItems,
+                            isLoading = uiState.isRadarLoading,
+                            errorMessage = uiState.radarError,
+                            hasTmdbKey = uiState.hasTmdbKey,
+                            hasLibraryMovies = movies.isNotEmpty(),
+                            hazeState = hazeState,
+                            onRefresh = { viewModel.refreshRadar(force = true) },
+                            onSaveToLibrary = viewModel::saveRadarRecommendation,
+                            onOpenSettings = { showSettingsPage = true }
+                        )
+
+                        NavTab.LISTS -> ListsScreen(
+                            listItems = listItems,
+                            calendarEvents = calendarEvents,
+                            screenshots = screenshots,
+                            savedLinks = savedLinks,
+                            hazeState = hazeState,
+                            onToggleListItem = viewModel::toggleListItem,
+                            onDeleteListItem = viewModel::deleteListItem,
+                            onAddManualListItem = viewModel::addManualListItem,
+                            onSyncCalendarEvent = ::requestCalendarAndSync,
+                            onDeleteCalendarEvent = viewModel::deleteCalendarEvent
+                        )
+
+                        NavTab.SCREENSHOTS -> Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .hazeSource(state = hazeState, zIndex = 1f)
+                        ) {
+                            ScreenshotsScreen(
+                                screenshots = screenshots,
+                                onScanClick = ::requestPermissionsAndScan,
+                                onAnalyzeSingle = viewModel::analyzeSingleScreenshot,
+                                onDeleteFromTrash = viewModel::deleteScreenshotFromTrash,
+                                onClearAllTrashed = viewModel::clearAllTrashedScreenshots
+                            )
+                        }
+
+                        NavTab.CLEANER -> Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .hazeSource(state = hazeState, zIndex = 1f)
+                        ) {
+                            CleanerScreen(
+                                queue = cleanerQueue,
+                                canUndo = uiState.lastKeptScreenshotId != null,
+                                onKeep = viewModel::swipeRightKeep,
+                                onDeleteFileKeepData = viewModel::swipeLeftDeleteFileKeepData,
+                                onUndo = viewModel::undoLastKeep,
+                                onScanClick = ::requestPermissionsAndScan
+                            )
+                        }
+
+                        NavTab.LINKS -> Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .hazeSource(state = hazeState, zIndex = 1f)
+                        ) {
+                            LinksScreen(
+                                links = savedLinks,
+                                onAddLink = viewModel::ingestSharedLink,
+                                onDeleteLink = viewModel::deleteLink
                             )
                         }
                     }
                 }
             }
         }
-    ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding)) {
-            when (activeTab) {
-                NavTab.HOME -> HomeScreen(
-                    movies = movies,
-                    listItems = listItems,
-                    calendarEvents = calendarEvents,
-                    isScanning = uiState.isScanning,
-                    hasGeminiKey = uiState.hasGeminiKey,
-                    onScanClick = ::requestPermissionsAndScan,
-                    onOpenSettings = { showSettingsPage = true },
-                    onToggleMovieWatched = viewModel::toggleMovieWatched,
-                    onDeleteMovie = viewModel::deleteMovie,
-                    onToggleListItem = viewModel::toggleListItem,
-                    onDeleteListItem = viewModel::deleteListItem,
-                    onAddManualListItem = viewModel::addManualListItem,
-                    onSyncCalendarEvent = viewModel::syncEventToCalendar,
-                    onDeleteCalendarEvent = viewModel::deleteCalendarEvent
-                )
 
-                NavTab.SCREENSHOTS -> ScreenshotsScreen(
-                    screenshots = screenshots,
-                    onScanClick = ::requestPermissionsAndScan,
-                    onAddPhotosClick = ::openPhotoPicker,
-                    onAnalyzeSingle = viewModel::analyzeSingleScreenshot
-                )
+        if (!showSettingsPage) {
+            SlimIconBottomDock(
+                activeTab = activeTab,
+                visible = dockVisible,
+                hazeState = hazeState,
+                onSelect = { tab ->
+                    activeTab = tab
+                    dockVisible = true
+                },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
 
-                NavTab.CLEANER -> CleanerScreen(
-                    queue = cleanerQueue,
-                    canUndo = uiState.lastKeptScreenshotId != null,
-                    onKeep = viewModel::swipeRightKeep,
-                    onDeleteFileKeepData = viewModel::swipeLeftDeleteFileKeepData,
-                    onUndo = viewModel::undoLastKeep,
-                    onScanClick = ::requestPermissionsAndScan
-                )
+        // Non-obtrusive floating capsule toast for scan & action status
+        MinimalScanToast(
+            message = uiState.statusMessage,
+            onDismiss = viewModel::clearStatusMessage,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+    }
+}
 
-                NavTab.LINKS -> LinksScreen(
-                    links = savedLinks,
-                    onAddLink = viewModel::ingestSharedLink,
-                    onDeleteLink = viewModel::deleteLink,
-                    onSyncLink = viewModel::syncLink,
-                    syncingLinkId = uiState.syncingLinkId
+@Composable
+private fun SlimIconBottomDock(
+    activeTab: NavTab,
+    visible: Boolean,
+    hazeState: HazeState,
+    onSelect: (NavTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDark = LocalIsDarkTheme.current
+    val offsetY by animateDpAsState(
+        targetValue = if (visible) 0.dp else 96.dp,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+        label = "dockOffset"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(bottom = 10.dp)
+            .offset(y = offsetY),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(
+                0.75.dp,
+                if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f)
+            ),
+            shadowElevation = 0.dp,
+            modifier = Modifier
+                .clip(CircleShape)
+                .hazeEffect(
+                    state = hazeState,
+                    style = HazeStyle(
+                        backgroundColor = Color.Transparent,
+                        tints = emptyList(),
+                        blurRadius = 26.dp,
+                        noiseFactor = 0.05f
+                    )
                 )
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NavTab.entries.forEach { tab ->
+                    val selected = activeTab == tab
+                    Surface(
+                        onClick = { onSelect(tab) },
+                        shape = CircleShape,
+                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent,
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.contentDesc,
+                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }

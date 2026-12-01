@@ -30,10 +30,15 @@ class CalendarHelper(private val context: Context) {
     fun insertEventDirectly(event: CalendarEventEntity): Long? {
         if (!hasCalendarWritePermission()) return null
         val calendarId = findPrimaryCalendarId() ?: return null
+        val safeEndMillis = if (event.endTimeMillis > event.startTimeMillis) {
+            event.endTimeMillis
+        } else {
+            event.startTimeMillis + 60L * 60L * 1000L
+        }
 
         val values = ContentValues().apply {
             put(CalendarContract.Events.DTSTART, event.startTimeMillis)
-            put(CalendarContract.Events.DTEND, event.endTimeMillis)
+            put(CalendarContract.Events.DTEND, safeEndMillis)
             put(CalendarContract.Events.TITLE, event.title)
             put(CalendarContract.Events.DESCRIPTION, event.description)
             put(CalendarContract.Events.EVENT_LOCATION, event.location)
@@ -48,13 +53,18 @@ class CalendarHelper(private val context: Context) {
     }
 
     fun buildInsertCalendarIntent(event: CalendarEventEntity): Intent {
+        val safeEndMillis = if (event.endTimeMillis > event.startTimeMillis) {
+            event.endTimeMillis
+        } else {
+            event.startTimeMillis + 60L * 60L * 1000L
+        }
         return Intent(Intent.ACTION_INSERT).apply {
             data = CalendarContract.Events.CONTENT_URI
             putExtra(CalendarContract.Events.TITLE, event.title)
             putExtra(CalendarContract.Events.DESCRIPTION, event.description)
             putExtra(CalendarContract.Events.EVENT_LOCATION, event.location)
             putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.startTimeMillis)
-            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.endTimeMillis)
+            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, safeEndMillis)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
@@ -64,14 +74,16 @@ class CalendarHelper(private val context: Context) {
             CalendarContract.Calendars._ID,
             CalendarContract.Calendars.IS_PRIMARY
         )
-        val selection = "${CalendarContract.Calendars.VISIBLE} = 1"
+        val writableSelection =
+            "${CalendarContract.Calendars.VISIBLE} = 1 AND " +
+                "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ${CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR}"
         return runCatching {
             context.contentResolver.query(
                 CalendarContract.Calendars.CONTENT_URI,
                 projection,
-                selection,
+                writableSelection,
                 null,
-                "${CalendarContract.Calendars.IS_PRIMARY} DESC"
+                "${CalendarContract.Calendars.IS_PRIMARY} DESC, ${CalendarContract.Calendars._ID} ASC"
             )?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.getLong(0) else null
             }

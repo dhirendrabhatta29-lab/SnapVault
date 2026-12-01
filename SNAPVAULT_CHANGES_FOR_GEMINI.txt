@@ -1,0 +1,74 @@
+SNAPVAULT v2.2.0 — COMPREHENSIVE CHANGE SUMMARY FOR GEMINI CONTEXT
+Repository: https://github.com/dhirendrabhatta29-lab/SnapVault
+Package: com.snapvault.app | Min SDK: 26 | Target/Compile SDK: 35 | Room DB: v4 | Version: 2.2.0 (code 7)
+
+========================================================================
+1. ARCHITECTURE, DATABASE & STABILITY FIXES
+========================================================================
+- Room Database upgraded to version 4 (SnapVaultDatabase.kt, Entities.kt, Daos.kt):
+  * Added safe schema migrations MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3 (normalizing `movies` columns: `mediaType`, `genresCsv`, `runtimeOrEpisodes`) to prevent crashes when installing over older builds.
+  * Added `imageUrl: String? = null` to `ListItemEntity` (`list_items` table) via `MIGRATION_3_4` to store product/item thumbnails for Shopping items.
+- Repository & Data Pool (SnapVaultRepository.kt):
+  * Added live fallback image resolution for existing shopping items by matching `sourceLabel` against saved `screenshots` (local content/file URIs) and `saved_links` (`thumbnailUrl`).
+  * Added local image persistence (`filesDir/shared_imports/`) when receiving shared images from external apps so temporary Share Sheet URI permissions never expire before Gemini analysis or Cleaner/Gallery display.
+  * Added `TmdbCastMember` and `TmdbRichMovieDetails` data models plus `fetchTmdbDetailsForMovie(movie: MovieEntity)` which resolves missing `tmdbId` values if needed and fetches live TMDb metadata + cast credits.
+- ViewModel (SnapVaultViewModel.kt):
+  * Added `selectedMovieDetails`, `isMovieDetailsLoading`, `movieDetailsError`, `loadMovieDetails(movie)`, and `clearMovieDetails()` to power the interactive TMDb movie/TV detail sheet.
+  * Wired Radar discovery state, Lists & Events CRUD + image resolution, and Calendar sync actions.
+
+========================================================================
+2. LIVE TMDB MOVIE & TV DETAILS + CAST SHEET (TmdbApiService.kt, HomeScreen.kt)
+========================================================================
+- TmdbApiService.kt:
+  * Added `@GET("3/movie/{movie_id}") getMovieDetails(..., appendToResponse = "credits")` and `@GET("3/tv/{series_id}") getTvDetails(..., appendToResponse = "credits")`.
+  * Added DTOs: `TmdbNamedGenre`, `TmdbCreatorDto`, `TmdbCastDto`, `TmdbCrewDto`, `TmdbCreditsDto`, `TmdbMovieDetailsDto`, `TmdbTvDetailsDto`, and `IMAGE_BASE_PROFILE` (`https://image.tmdb.org/t/p/w185`).
+- HomeScreen.kt:
+  * Tapping any movie/series from "Watch Next" or "All Movies" opens a `ModalBottomSheet` (`skipPartiallyExpanded = true`, scrollable) displaying live TMDb data:
+    - Backdrop banner, poster thumbnail, title, tagline, release year, runtime / seasons, rating badge, status, and genre chips.
+    - Director / Creator credit line.
+    - Full TMDb Synopsis (replaced and completely removed the old Gemini `"From screenshot/link: ..."` extraction label).
+    - Horizontal `LazyRow` **Cast** carousel showing circular `66.dp` actor portraits, actor names, and character names.
+    - Keep/Watched toggle and Delete from Library actions.
+  * Removed `"Pull to reshuffle"` and `"Powered by TMDb"` labels from HomeScreen.
+  * Replaced the Home Settings circle button with a clean, bold `Icons.Filled.Settings` icon-only button.
+
+========================================================================
+3. GLOBAL DYNAMIC POSTER BLUR & HAZE LIVE GLASS UI (MainActivity.kt, CommonComponents.kt)
+========================================================================
+- Added `dev.chrisbanes.haze:haze:1.5.4` in `app/build.gradle.kts`.
+- MainActivity.kt:
+  * Extended the active Watch Next movie poster ambient blur across ALL screens (`Home`, `Radar`, `Lists & Events`, `Gallery`, `Cleaner`, `Links`, `Settings`) rather than only Home.
+  * Boosted backdrop brightness and saturation via a `ColorMatrix` and lightened the top-to-bottom gradient scrim (`0.16f -> 0.32f -> 0.54f` dark / `0.24f -> 0.40f -> 0.60f` light) so backgrounds feel vibrant without hurting text readability.
+  * Separated Haze layers cleanly:
+    - Layer 0 (`zIndex = 0f`): `SnapVaultBackdrop` + global blurred poster artwork.
+    - Layer 1 (`zIndex = 1f`): Screen scrollable content (`hazeSource`), while screens with floating pill controls (`RadarScreen`, `ListsScreen`) apply `hazeSource` on their scrolling lists below their floating blur pills.
+- CommonComponents.kt:
+  * Added reusable `snapBlurStyle()` (`blurRadius = 26.dp`, `noiseFactor = 0.05f`, transparent tint) and `snapBlurBorder()` helpers.
+  * Converted the floating bottom navigation dock (`Home`, `Radar`, `Lists`, `Gallery`, `Cleaner`, `Links`) from static tinted pills to true live Haze backdrop blur.
+
+========================================================================
+4. RADAR SCREEN & LISTS & EVENTS SCREEN (RadarScreen.kt, ListsScreen.kt)
+========================================================================
+- RadarScreen.kt:
+  * Dedicated movie & TV recommendation feed organized by genre sections with one-tap add to Home Watchlist.
+  * Replaced top refresh button and genre filter chips (`BlurGenreChip`: `All`, `Action`, `Adventure`, `Comedy`, `Crime`, `Drama`, `Horror`, `Mystery`, `Romance`, `Sci-Fi`, `Thriller`) with live Haze backdrop-blurred pills matching the bottom navigation bar.
+- ListsScreen.kt:
+  * Restored **Shopping**, **To-Dos**, and **Calendar Events** into a dedicated navigation tab next to Radar.
+  * Converted the `+ Add` button and `Shopping | To-Dos | Events` segmented tab container into live Haze blur pills floating above the scrollable list.
+  * Redesigned **Shopping** items into `ShoppingShowcaseCard` layout:
+    - Large `112.dp` rounded product image on the left (sourced from screenshot or link OpenGraph thumbnail; tapping opens a full-screen `Dialog` image viewer).
+    - Bold item title, price/store pill, details, and source footer on the right.
+    - Clean `X` delete button top-right (removed the overlapping circular select/check button so there is no mis-tap collision).
+  * Verified **Calendar Events** syncing to Android device calendar (`CalendarHelper.kt`) with `CalendarContract.Events` write + system calendar intent fallback.
+
+========================================================================
+5. CLEANER, SHARE SHEET & UNIFIED 3-CARD APP ICON
+========================================================================
+- CleanerScreen.kt:
+  * Removed the `"Swipe left to free space..."` reassurance banner for a cleaner, unobstructed photo-triage view.
+- Share Sheet & Direct Share (AndroidManifest.xml, shortcuts.xml, MainActivity.kt, SnapVaultApp.kt):
+  * Added `text/*`, `image/*` (`ACTION_SEND`), and `image/*` (`ACTION_SEND_MULTIPLE`) intent filters plus `ClipData` URI extraction fallback.
+  * Wired `ShortcutManagerCompat` + `res/xml/shortcuts.xml` so **Save to SnapVault** appears in the Direct Share row.
+- Unified 3-Card App Icon (ic_launcher_foreground.xml, ic_launcher_background.xml, ic_launcher_monochrome.xml):
+  * Replaced all generated/old launcher icons exclusively with the user's custom 3-card stacked vector (`snapvault_icon.svg`).
+  * Wrapped the 3-card vector paths inside `<group android:pivotX="256" android:pivotY="256" android:scaleX="0.70" android:scaleY="0.70">` in both `ic_launcher_foreground.xml` and `ic_launcher_monochrome.xml` so circular and squircle Android Share Sheet / launcher masks never clip the top or bottom corners.
