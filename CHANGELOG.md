@@ -21,8 +21,11 @@ All notable changes to **SnapVault** are documented in this file.
 - **Share Sheet & Calendar Sync Hardening**:
   - Added `ACTION_SEND` (`text/*`, `image/*`), `ACTION_SEND_MULTIPLE` (`image/*`), `ClipData` URI fallback, and persistent local copying (`filesDir/shared_imports/`) in `MainActivity` + `SnapVaultRepository`, plus Direct Share priority via `shortcuts.xml` (`ShortcutManagerCompat`).
   - Improved `CalendarHelper` event insertion and runtime calendar permission synchronization.
+- **Persistent Shopping Image Cache**: Cached all shopping product images locally in `filesDir/shopping_images/` (from both device screenshots and link OpenGraph thumbnails, plus automatic startup backfill and pre-delete caching) so product pictures stay visible even after screenshots are deleted in Cleaner.
+- **Smooth Page & Sub-Tab Transitions**: Added direction-aware `AnimatedContent` slide + fade transitions across bottom-dock tabs, Settings open/close, dock show/hide, and `ListsScreen` sub-tabs (`Shopping`, `To-Dos`, `Events`).
 
 ### Fixed
+- **Zero-Prompt Global Silent Deletion**: Added `MANAGE_MEDIA` and `MANAGE_EXTERNAL_STORAGE` support in `AndroidManifest.xml` and `MediaStoreScanner` (plus a 1-tap permission prompt in `CleanerScreen` and live status row in `SettingsScreen`) so swiping left in Cleaner deletes files silently without per-file system confirmation popups.
 - **Startup & Migration Stability**: Fixed Room schema migration crashes (`MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_1_3`, `MIGRATION_3_4`) and `ShoppingShowcaseCard` button overlap by removing the redundant circular select button next to the delete `X` icon.
 - **Version Bump**: Updated `versionCode` to `7` and `versionName` to `"2.2.0"`.
 

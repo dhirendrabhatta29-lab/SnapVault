@@ -62,13 +62,22 @@ Package: com.snapvault.app | Min SDK: 26 | Target/Compile SDK: 35 | Room DB: v4 
   * Verified **Calendar Events** syncing to Android device calendar (`CalendarHelper.kt`) with `CalendarContract.Events` write + system calendar intent fallback.
 
 ========================================================================
-5. CLEANER, SHARE SHEET & UNIFIED 3-CARD APP ICON
+5. CLEANER, SHARE SHEET, PERSISTENT SHOPPING CACHE & TRANSITIONS
 ========================================================================
+- Zero-Prompt Global Silent File Deletion (AndroidManifest.xml, MediaStoreScanner.kt, CommonComponents.kt, CleanerScreen.kt, SettingsScreen.kt):
+  * Declared `MANAGE_MEDIA` and `MANAGE_EXTERNAL_STORAGE` in `AndroidManifest.xml`.
+  * Updated `MediaStoreScanner.createDeleteRequestOrDeleteDirectly` to silently delete via `contentResolver.delete` (when `MediaStore.canManageMedia` or `Environment.isExternalStorageManager()` is granted, with direct file + MediaScanner fallback) and handle local `file://` URIs directly, falling back to `MediaStore.createDeleteRequest` only if global permission is not yet granted.
+  * Added `hasGlobalDeletePermission()` and `launchGlobalDeletePermissionSettings()` helpers, a 1-tap `Allow` card in `CleanerScreen` (auto-hides on `ON_RESUME` once granted), and a live `Silent File Deletion` row in `SettingsScreen`.
+- Persistent Shopping Product Image Cache (SnapVaultRepository.kt, Daos.kt, SnapVaultViewModel.kt):
+  * Added `cacheShoppingImageLocally` storing compressed, SHA-256 deduplicated JPEGs in `filesDir/shopping_images/` for both local `content://`/`file://` screenshot URIs and remote `http(s)://` OpenGraph link thumbnails.
+  * Added `backfillShoppingImages()` on ViewModel init/sync and `ensureShoppingImagesCachedForScreenshot()` prior to file deletion in Cleaner so shopping product photos never break when screenshots are deleted.
+  * Added `deleteListItem` cleanup when cached images are no longer referenced.
+- Smooth Page & Sub-Tab Transitions (MainActivity.kt, ListsScreen.kt):
+  * Replaced instant tab/settings switches with direction-aware `AnimatedContent` parallax slide + fade transitions (`FastOutSlowInEasing`), `AnimatedVisibility` for the bottom navigation dock, and animated sub-tab transitions in `ListsScreen`.
 - CleanerScreen.kt:
   * Removed the `"Swipe left to free space..."` reassurance banner for a cleaner, unobstructed photo-triage view.
 - Share Sheet & Direct Share (AndroidManifest.xml, shortcuts.xml, MainActivity.kt, SnapVaultApp.kt):
   * Added `text/*`, `image/*` (`ACTION_SEND`), and `image/*` (`ACTION_SEND_MULTIPLE`) intent filters plus `ClipData` URI extraction fallback.
   * Wired `ShortcutManagerCompat` + `res/xml/shortcuts.xml` so **Save to SnapVault** appears in the Direct Share row.
 - Unified 3-Card App Icon (ic_launcher_foreground.xml, ic_launcher_background.xml, ic_launcher_monochrome.xml):
-  * Replaced all generated/old launcher icons exclusively with the user's custom 3-card stacked vector (`snapvault_icon.svg`).
-  * Wrapped the 3-card vector paths inside `<group android:pivotX="256" android:pivotY="256" android:scaleX="0.70" android:scaleY="0.70">` in both `ic_launcher_foreground.xml` and `ic_launcher_monochrome.xml` so circular and squircle Android Share Sheet / launcher masks never clip the top or bottom corners.
+  * Replaced all generated/old launcher icons exclusively with the user's custom 3-card stacked vector (`snapvault_icon.svg`), scaled to `0.70` around `(256, 256)` in `ic_launcher_foreground.xml` and `ic_launcher_monochrome.xml` so circular/squircle masks never clip corners.

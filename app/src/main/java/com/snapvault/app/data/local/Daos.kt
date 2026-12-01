@@ -27,6 +27,9 @@ interface ScreenshotDao {
     @Query("SELECT * FROM screenshots WHERE uriString = :uri LIMIT 1")
     suspend fun findByUri(uri: String): ScreenshotEntity?
 
+    @Query("SELECT * FROM screenshots WHERE displayName = :displayName LIMIT 1")
+    suspend fun findByDisplayName(displayName: String): ScreenshotEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: ScreenshotEntity): Long
 
@@ -75,6 +78,15 @@ interface ListItemDao {
     @Query("SELECT * FROM list_items WHERE listType = :type ORDER BY isCompleted ASC, addedAtMillis DESC")
     fun observeByType(type: String): Flow<List<ListItemEntity>>
 
+    @Query("SELECT * FROM list_items WHERE listType = :type ORDER BY isCompleted ASC, addedAtMillis DESC")
+    suspend fun getByType(type: String): List<ListItemEntity>
+
+    @Query("SELECT * FROM list_items WHERE id = :id LIMIT 1")
+    suspend fun findById(id: Long): ListItemEntity?
+
+    @Query("SELECT COUNT(*) FROM list_items WHERE imageUrl = :imageUrl AND id != :excludeId")
+    suspend fun countByImageUrl(imageUrl: String, excludeId: Long): Int
+
     @Query("SELECT * FROM list_items WHERE listType = :type AND LOWER(title) = LOWER(:title) LIMIT 1")
     suspend fun findDuplicate(type: String, title: String): ListItemEntity?
 
@@ -83,6 +95,9 @@ interface ListItemDao {
 
     @Query("UPDATE list_items SET isCompleted = :completed WHERE id = :id")
     suspend fun setCompleted(id: Long, completed: Boolean)
+
+    @Query("UPDATE list_items SET imageUrl = :imageUrl WHERE id = :id")
+    suspend fun updateImageUrl(id: Long, imageUrl: String?)
 
     @Query("DELETE FROM list_items WHERE id = :id")
     suspend fun deleteById(id: Long)
@@ -113,6 +128,9 @@ interface SavedLinkDao {
 
     @Query("SELECT * FROM saved_links WHERE url = :url LIMIT 1")
     suspend fun findByUrl(url: String): SavedLinkEntity?
+
+    @Query("SELECT * FROM saved_links WHERE title = :title LIMIT 1")
+    suspend fun findByTitle(title: String): SavedLinkEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(link: SavedLinkEntity): Long

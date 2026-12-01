@@ -5,13 +5,16 @@ import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 data class DeviceScreenshot(
     val mediaStoreId: Long,
@@ -149,19 +152,72 @@ class MediaStoreScanner(private val context: Context) {
         }.getOrNull()
     }
 
+    fun hasGlobalDeletePermission(): Boolean = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            MediaStore.canManageMedia(context) || Environment.isExternalStorageManager()
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+            Environment.isExternalStorageManager()
+        else -> true
+    }
+
     /**
-     * On Android 11+ (API 30+), returns a PendingIntent so the system confirms file deletion.
-     * On Android 8-10, deletes directly and returns null.
+     * Deletes the image silently when global media/storage management permission is granted
+     * (or for local app-imported files). Falls back to system MediaStore.createDeleteRequest
+     * PendingIntent only if global permission has not been granted yet.
      */
     fun createDeleteRequestOrDeleteDirectly(uriString: String): PendingIntent? {
         val uri = Uri.parse(uriString)
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            runCatching {
-                MediaStore.createDeleteRequest(context.contentResolver, listOf(uri))
-            }.getOrNull()
-        } else {
-            runCatching { context.contentResolver.delete(uri, null, null) }
-            null
+
+        // Locally imported copies in app storage (filesDir/shared_imports) can always be deleted directly
+        if (uri.scheme == "file") {
+            uri.path?.let { path -> runCatching { File(path).delete() } }
+            return null
         }
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            runCatching { context.contentResolver.delete(uri, null, null) }
+            return null
+        }
+
+        // If global permission (MANAGE_MEDIA or MANAGE_EXTERNAL_STORAGE) is granted, delete silently!
+        if (hasGlobalDeletePermission()) {
+            val directDeleted = runCatching {
+                context.contentResolver.delete(uri, null, null) > 0
+            }.getOrDefault(false)
+            if (directDeleted) return null
+
+            // Fallback when only MANAGE_EXTERNAL_STORAGE is granted: delete underlying file & update MediaStore
+            if (Environment.isExternalStorageManager()) {
+                val filePath = queryMediaFilePath(uri)
+                if (!filePath.isNullOrBlank()) {
+                    val file = File(filePath)
+                    if (!file.exists() || file.delete()) {
+                        MediaScannerConnection.scanFile(context, arrayOf(filePath), null, null)
+                        runCatching { context.contentResolver.delete(uri, null, null) }
+                        return null
+                    }
+                }
+            }
+        }
+
+        // If the MediaStore item no longer exists, no prompt is needed
+        val stillExists = runCatching {
+            context.contentResolver.query(uri, arrayOf(MediaStore.Images.Media._ID), null, null, null)?.use {
+                it.count > 0
+            } ?: false
+        }.getOrDefault(false)
+        if (!stillExists) return null
+
+        return runCatching {
+            MediaStore.createDeleteRequest(context.contentResolver, listOf(uri))
+        }.getOrNull()
     }
+
+    private fun queryMediaFilePath(uri: Uri): String? = runCatching {
+        @Suppress("DEPRECATION")
+        val col = MediaStore.Images.Media.DATA
+        context.contentResolver.query(uri, arrayOf(col), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()
 }

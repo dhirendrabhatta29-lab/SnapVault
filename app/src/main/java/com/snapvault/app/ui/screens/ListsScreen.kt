@@ -1,5 +1,14 @@
 package com.snapvault.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -71,77 +80,92 @@ fun ListsScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Scrollable list passes beneath both the top blur controls and the bottom nav pill
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 128.dp, bottom = 96.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .hazeSource(state = hazeState, zIndex = 1f)
-        ) {
-            when (activeListTab) {
-                0 -> {
-                    if (shoppingItems.isEmpty()) {
-                        item {
-                            EmptyStateCard(
-                                icon = Icons.Default.ShoppingBag,
-                                title = "Shopping list is empty",
-                                subtitle = "Products spotted in your screenshots or shared links will appear here."
-                            )
-                        }
-                    } else {
-                        items(shoppingItems, key = { "shop_${it.id}" }) { item ->
-                            val resolvedImage = item.imageUrl?.takeIf { it.isNotBlank() }
-                                ?: when (item.sourceType) {
-                                    "SCREENSHOT" -> screenshotImageByName[item.sourceLabel]
-                                    "LINK" -> linkImageByTitle[item.sourceLabel]
-                                    else -> null
-                                }
-                            ShoppingShowcaseCard(
-                                item = item,
-                                imageModel = resolvedImage,
-                                onDelete = { onDeleteListItem(item.id) },
-                                onPreviewImage = { url -> previewShoppingItem = item to url }
-                            )
-                        }
-                    }
-                }
-
-                1 -> {
-                    if (todoItems.isEmpty()) {
-                        item {
-                            EmptyStateCard(
-                                icon = Icons.Default.CheckCircleOutline,
-                                title = "No to-dos detected yet",
-                                subtitle = "Actionable reminders and tasks from chats or screenshots show up here."
-                            )
-                        }
-                    } else {
-                        items(todoItems, key = { "todo_${it.id}" }) { item ->
-                            ChecklistRow(
-                                item = item,
-                                onToggle = { onToggleListItem(item) },
-                                onDelete = { onDeleteListItem(item.id) }
-                            )
+        AnimatedContent(
+            targetState = activeListTab,
+            transitionSpec = {
+                val forward = targetState >= initialState
+                (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { width ->
+                    if (forward) width / 12 else -width / 12
+                } + fadeIn(tween(200))) togetherWith
+                    (slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { width ->
+                        if (forward) -width / 12 else width / 12
+                    } + fadeOut(tween(150))) using
+                    SizeTransform(clip = false)
+            },
+            label = "listsSubTabTransition"
+        ) { currentTab ->
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 128.dp, bottom = 96.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(state = hazeState, zIndex = 1f)
+            ) {
+                when (currentTab) {
+                    0 -> {
+                        if (shoppingItems.isEmpty()) {
+                            item {
+                                EmptyStateCard(
+                                    icon = Icons.Default.ShoppingBag,
+                                    title = "Shopping list is empty",
+                                    subtitle = "Products spotted in your screenshots or shared links will appear here."
+                                )
+                            }
+                        } else {
+                            items(shoppingItems, key = { "shop_${it.id}" }) { item ->
+                                val resolvedImage = item.imageUrl?.takeIf { it.isNotBlank() }
+                                    ?: when (item.sourceType) {
+                                        "SCREENSHOT" -> screenshotImageByName[item.sourceLabel]
+                                        "LINK" -> linkImageByTitle[item.sourceLabel]
+                                        else -> null
+                                    }
+                                ShoppingShowcaseCard(
+                                    item = item,
+                                    imageModel = resolvedImage,
+                                    onDelete = { onDeleteListItem(item.id) },
+                                    onPreviewImage = { url -> previewShoppingItem = item to url }
+                                )
+                            }
                         }
                     }
-                }
 
-                2 -> {
-                    if (calendarEvents.isEmpty()) {
-                        item {
-                            EmptyStateCard(
-                                icon = Icons.Default.Event,
-                                title = "No dates or events detected",
-                                subtitle = "When Gemini spots a date, concert, release, or meeting in a screenshot, you can sync it straight to your device calendar."
-                            )
+                    1 -> {
+                        if (todoItems.isEmpty()) {
+                            item {
+                                EmptyStateCard(
+                                    icon = Icons.Default.CheckCircleOutline,
+                                    title = "No to-dos detected yet",
+                                    subtitle = "Actionable reminders and tasks from chats or screenshots show up here."
+                                )
+                            }
+                        } else {
+                            items(todoItems, key = { "todo_${it.id}" }) { item ->
+                                ChecklistRow(
+                                    item = item,
+                                    onToggle = { onToggleListItem(item) },
+                                    onDelete = { onDeleteListItem(item.id) }
+                                )
+                            }
                         }
-                    } else {
-                        items(calendarEvents, key = { "event_${it.id}" }) { event ->
-                            CalendarEventRow(
-                                event = event,
-                                onSync = { onSyncCalendarEvent(event) },
-                                onDelete = { onDeleteCalendarEvent(event.id) }
-                            )
+                    }
+
+                    2 -> {
+                        if (calendarEvents.isEmpty()) {
+                            item {
+                                EmptyStateCard(
+                                    icon = Icons.Default.Event,
+                                    title = "No dates or events detected",
+                                    subtitle = "When Gemini spots a date, concert, release, or meeting in a screenshot, you can sync it straight to your device calendar."
+                                )
+                            }
+                        } else {
+                            items(calendarEvents, key = { "event_${it.id}" }) { event ->
+                                CalendarEventRow(
+                                    event = event,
+                                    onSync = { onSyncCalendarEvent(event) },
+                                    onDelete = { onDeleteCalendarEvent(event.id) }
+                                )
+                            }
                         }
                     }
                 }

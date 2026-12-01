@@ -18,13 +18,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.snapvault.app.data.local.AppDarkMode
 import com.snapvault.app.data.local.AppThemeStyle
+import com.snapvault.app.ui.components.hasGlobalDeletePermission
+import com.snapvault.app.ui.components.launchGlobalDeletePermissionSettings
 import com.snapvault.app.ui.theme.*
 import com.snapvault.app.ui.viewmodel.KeyStatusUi
 import com.snapvault.app.ui.viewmodel.VerificationStatus
@@ -74,6 +80,19 @@ fun SettingsScreen(
 
     var showFolderSheet by remember { mutableStateOf(false) }
     var folderQuery by remember { mutableStateOf("") }
+
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var hasSilentDelete by remember { mutableStateOf(hasGlobalDeletePermission(context)) }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasSilentDelete = hasGlobalDeletePermission(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val intervalOptions = listOf(15L to "15m", 60L to "1h", 360L to "6h")
 
@@ -383,6 +402,42 @@ fun SettingsScreen(
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text("Scan New Screenshots Now")
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+
+                        // Global permission for silent file deletion in Cleaner
+                        Surface(
+                            onClick = { launchGlobalDeletePermissionSettings(context) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Silent File Deletion", fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        text = if (hasSilentDelete) {
+                                            "Enabled • Cleaner deletes without confirmation popups"
+                                        } else {
+                                            "Tap to allow global media delete without prompts"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (hasSilentDelete) KeepGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (hasSilentDelete) Icons.Default.CheckCircle else Icons.Default.ChevronRight,
+                                    contentDescription = "Manage silent delete permission",
+                                    tint = if (hasSilentDelete) KeepGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
 

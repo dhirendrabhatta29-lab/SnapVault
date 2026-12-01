@@ -26,8 +26,8 @@ SnapVault uses the **Google Gemini API** and **TMDb API** to read your screensho
 - **One-Tap Save**: Add discovered movies and series straight to your Home library or inspect full metadata.
 
 ### 3. Lists & Events — Shopping Showcase, To-Dos & Calendar Sync
-- **Floating Live-Blur Controls**: Switch between **Shopping**, **To-Dos**, and **Events** using a frosted live-blur segmented pill bar, plus a matching `+ Add` blur pill.
-- **Shopping Showcase Cards**: Automatically attaches product imagery from source screenshots or shared link OpenGraph thumbnails to large left-aligned preview cards (tap any image for a full-screen preview) alongside price/merchant hints and a clean `X` remove action.
+- **Floating Live-Blur Controls**: Switch smoothly between **Shopping**, **To-Dos**, and **Events** using a frosted live-blur segmented pill bar with animated sub-tab transitions, plus a matching `+ Add` blur pill.
+- **Persistent Shopping Showcase Cards**: Automatically attaches and permanently caches product imagery (`filesDir/shopping_images/`) from source screenshots or shared link OpenGraph thumbnails to large left-aligned preview cards (tap any image for a full-screen preview) so product pictures stay intact even after screenshots are deleted.
 - **Device Calendar Integration**: Dates and events detected by Gemini (with relative date resolution) sync directly to your Android device calendar via `CalendarContract.Events` (with a system Calendar insert fallback).
 
 ### 4. Gallery — Searchable Visual Vault & Trashed Folder
@@ -35,10 +35,10 @@ SnapVault uses the **Google Gemini API** and **TMDb API** to read your screensho
 - **Import Any Photo**: Pick up to 20 camera photos, posters, receipts, or downloads via Android's Photo Picker (`PickMultipleVisualMedia`) for instant Gemini + TMDb extraction.
 - **Full-Text Search & Trashed Sheet**: Search across Gemini summaries, OCR text, tags, and filenames while keeping trashed photos neatly tucked in the header **Trashed** folder sheet.
 
-### 5. Tinder-Style Cleaner — Silent Move-to-Trash
+### 5. Tinder-Style Cleaner — Zero-Prompt Silent Delete
 - **Swipe Right** to keep an image in your gallery (with one-tap Undo).
-- **Swipe Left** to move the image to **Android System Trash** (`IS_TRASHED = 1` silently when `MANAGE_MEDIA` or `MANAGE_EXTERNAL_STORAGE` is granted, or via `MediaStore.createTrashRequest`).
-- **Decoupled Persistence**: Trashing an image updates `isFileDeleted = 1` in Room while keeping all extracted movies, shopping items, to-dos, and calendar events permanently saved.
+- **Swipe Left** to delete the screenshot file from device storage. When **Media Management** (`MANAGE_MEDIA`) or **All Files Access** (`MANAGE_EXTERNAL_STORAGE`) is granted once via the in-app Cleaner or Settings prompt, deletion happens silently with **no per-file confirmation popups**.
+- **Decoupled Persistence**: Deleting a screenshot updates `isFileDeleted = 1` in Room while keeping all extracted movies, cached shopping product pictures, to-dos, and calendar events permanently saved.
 
 ### 6. Links Vault, Direct Share & Unified App Icon
 - **Direct Share Priority**: Registered via `shortcuts.xml` (`ShortcutManagerCompat`) and `ACTION_SEND` / `ACTION_SEND_MULTIPLE` (`text/*`, `image/*`, `ClipData` fallback) with persistent local image storage (`filesDir/shared_imports/`).

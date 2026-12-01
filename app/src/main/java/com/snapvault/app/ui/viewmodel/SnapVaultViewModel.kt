@@ -79,6 +79,12 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
     private val _uiState = MutableStateFlow(buildInitialState())
     val uiState: StateFlow<SnapVaultUiState> = _uiState.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            repo.backfillShoppingImages()
+        }
+    }
+
     private fun buildInitialState(): SnapVaultUiState {
         val hasGemini = repo.apiKeyStore.getGeminiApiKey().isNotBlank()
         val hasTmdb = repo.apiKeyStore.getTmdbApiKey().isNotBlank()
@@ -227,6 +233,7 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
         viewModelScope.launch {
             _uiState.update { it.copy(isScanning = true) }
             val result = repo.syncAndAnalyzeScreenshots()
+            repo.backfillShoppingImages()
             result.fold(
                 onSuccess = { count ->
                     val activeModel = repo.apiKeyStore.getGeminiModel()
@@ -314,6 +321,7 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
 
     fun swipeLeftDeleteFileKeepData(screenshot: ScreenshotEntity) {
         viewModelScope.launch {
+            repo.ensureShoppingImagesCachedForScreenshot(screenshot)
             val pendingIntent = repo.prepareDeviceDeleteIntent(screenshot.uriString)
             if (pendingIntent != null) {
                 _uiState.update {
@@ -322,7 +330,7 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
             } else {
                 repo.confirmFileDeletedKeepData(screenshot.id)
                 _uiState.update {
-                    it.copy(statusMessage = "Trashed file • Extracted data kept")
+                    it.copy(statusMessage = "Deleted file • Extracted data kept")
                 }
             }
         }
@@ -335,7 +343,7 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
             viewModelScope.launch {
                 repo.confirmFileDeletedKeepData(pending.screenshotId)
                 _uiState.update {
-                    it.copy(statusMessage = "Trashed file • Extracted data kept")
+                    it.copy(statusMessage = "Deleted file • Extracted data kept")
                 }
             }
         }

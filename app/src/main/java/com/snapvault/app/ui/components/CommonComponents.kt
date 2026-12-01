@@ -1,5 +1,12 @@
 package com.snapvault.app.ui.components
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -47,6 +54,36 @@ fun snapBlurBorder(): BorderStroke {
         0.75.dp,
         if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f)
     )
+}
+
+fun hasGlobalDeletePermission(context: Context): Boolean = when {
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        MediaStore.canManageMedia(context) || Environment.isExternalStorageManager()
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+        Environment.isExternalStorageManager()
+    else -> true
+}
+
+fun launchGlobalDeletePermissionSettings(context: Context) {
+    val pkgUri = Uri.parse("package:${context.packageName}")
+    val candidates = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            add(Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, pkgUri))
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            add(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkgUri))
+            add(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+        }
+        add(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri))
+    }
+    for (intent in candidates) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val launched = runCatching {
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (launched) break
+    }
 }
 
 fun categoryColor(category: String): Color = when (category) {

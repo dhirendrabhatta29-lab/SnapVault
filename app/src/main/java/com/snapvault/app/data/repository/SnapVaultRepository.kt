@@ -2,14 +2,22 @@ package com.snapvault.app.data.repository
 
 import android.app.PendingIntent
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import com.snapvault.app.data.local.*
 import com.snapvault.app.data.remote.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import retrofit2.HttpException
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -482,7 +490,12 @@ class SnapVaultRepository(
             db.movieDao().insert(entity)
         }
 
-        // 2. Shopping items
+        // 2. Shopping items (cache product image locally so it survives screenshot deletion)
+        val cachedShoppingImg = if (extracted.shoppingItems.isNotEmpty()) {
+            cacheShoppingImageLocally(sourceImageUrl) ?: sourceImageUrl
+        } else {
+            sourceImageUrl
+        }
         for (s in extracted.shoppingItems) {
             val name = s.name.trim()
             if (name.isBlank()) continue
@@ -493,7 +506,7 @@ class SnapVaultRepository(
                     title = name,
                     details = s.storeOrNotes.orEmpty(),
                     priceOrDueHint = s.priceHint.orEmpty(),
-                    imageUrl = sourceImageUrl,
+                    imageUrl = cachedShoppingImg,
                     sourceType = sourceType,
                     sourceLabel = sourceLabel
                 )
@@ -816,7 +829,134 @@ class SnapVaultRepository(
     }
 
     suspend fun toggleListItem(id: Long, completed: Boolean) = db.listItemDao().setCompleted(id, completed)
-    suspend fun deleteListItem(id: Long) = db.listItemDao().deleteById(id)
+
+    suspend fun deleteListItem(id: Long) {
+        val existing = db.listItemDao().findById(id)
+        db.listItemDao().deleteById(id)
+        val img = existing?.imageUrl
+        if (!img.isNullOrBlank() && isCachedShoppingImageUri(img)) {
+            if (db.listItemDao().countByImageUrl(img, id) == 0) {
+                Uri.parse(img).path?.let { runCatching { File(it).delete() } }
+            }
+        }
+    }
+
+    /**
+     * Ensures all shopping items have a persistent cached copy in `filesDir/shopping_images`
+     * so deleting device screenshots in Cleaner never breaks shopping product pictures.
+     */
+    suspend fun backfillShoppingImages() = withContext(Dispatchers.IO) {
+        val items = db.listItemDao().getByType(ListType.SHOPPING)
+        for (item in items) {
+            val current = item.imageUrl?.takeIf { it.isNotBlank() }
+            if (current != null && isCachedShoppingImageUri(current)) continue
+
+            val rawSource = current ?: when (item.sourceType) {
+                "SCREENSHOT" -> db.screenshotDao().findByDisplayName(item.sourceLabel)
+                    ?.takeIf { !it.isFileDeleted }
+                    ?.uriString
+                "LINK" -> db.savedLinkDao().findByTitle(item.sourceLabel)?.thumbnailUrl
+                else -> null
+            }
+            if (rawSource.isNullOrBlank()) continue
+
+            val cached = cacheShoppingImageLocally(rawSource)
+            if (!cached.isNullOrBlank() && cached != item.imageUrl) {
+                db.listItemDao().updateImageUrl(item.id, cached)
+            }
+        }
+    }
+
+    /**
+     * Caches any shopping images tied to [screenshot] before its MediaStore file is removed.
+     */
+    suspend fun ensureShoppingImagesCachedForScreenshot(screenshot: ScreenshotEntity) =
+        withContext(Dispatchers.IO) {
+            val items = db.listItemDao().getByType(ListType.SHOPPING)
+            val matching = items.filter { item ->
+                val img = item.imageUrl.orEmpty()
+                (!isCachedShoppingImageUri(img)) && (
+                    img == screenshot.uriString ||
+                        (item.sourceType == "SCREENSHOT" && item.sourceLabel == screenshot.displayName)
+                    )
+            }
+            if (matching.isEmpty()) return@withContext
+            val cached = cacheShoppingImageLocally(screenshot.uriString) ?: return@withContext
+            matching.forEach { item ->
+                db.listItemDao().updateImageUrl(item.id, cached)
+            }
+        }
+
+    private fun shoppingCacheDir(): File =
+        File(appContext.filesDir, "shopping_images").apply { mkdirs() }
+
+    private fun isCachedShoppingImageUri(uriString: String): Boolean {
+        if (!uriString.startsWith("file://")) return false
+        val path = Uri.parse(uriString).path ?: return false
+        val cachePrefix = shoppingCacheDir().absolutePath
+        return path.startsWith(cachePrefix) && File(path).exists()
+    }
+
+    private suspend fun cacheShoppingImageLocally(sourceUrl: String?): String? =
+        withContext(Dispatchers.IO) {
+            val raw = sourceUrl?.trim()?.takeIf { it.isNotBlank() } ?: return@withContext null
+            if (isCachedShoppingImageUri(raw)) return@withContext raw
+
+            val hash = MessageDigest.getInstance("SHA-256")
+                .digest(raw.toByteArray())
+                .joinToString("") { "%02x".format(it) }
+                .take(20)
+            val outFile = File(shoppingCacheDir(), "shop_$hash.jpg")
+            if (outFile.exists() && outFile.length() > 0L) {
+                return@withContext Uri.fromFile(outFile).toString()
+            }
+
+            runCatching {
+                val bytes: ByteArray? = if (raw.startsWith("http://", ignoreCase = true) ||
+                    raw.startsWith("https://", ignoreCase = true)
+                ) {
+                    val conn = (URL(raw).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 10_000
+                        readTimeout = 10_000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "Mozilla/5.0")
+                    }
+                    try {
+                        if (conn.responseCode in 200..299) {
+                            conn.inputStream.use { it.readBytes() }
+                        } else null
+                    } finally {
+                        conn.disconnect()
+                    }
+                } else {
+                    val uri = Uri.parse(raw)
+                    appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                }
+
+                if (bytes == null || bytes.isEmpty()) return@runCatching null
+
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                val maxDim = maxOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+                var sampleSize = 1
+                while (maxDim / sampleSize > 1080) {
+                    sampleSize *= 2
+                }
+                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+                if (bitmap != null) {
+                    outFile.outputStream().use { out ->
+                        bitmap.compress(Bitmap.CompressFormat.JPEG, 86, out)
+                    }
+                    bitmap.recycle()
+                } else {
+                    outFile.writeBytes(bytes)
+                }
+                if (outFile.exists() && outFile.length() > 0L) {
+                    Uri.fromFile(outFile).toString()
+                } else null
+            }.getOrNull()
+        }
 
     suspend fun syncEventToCalendar(event: CalendarEventEntity): CalendarSyncResult {
         val deviceId = calendarHelper.insertEventDirectly(event)

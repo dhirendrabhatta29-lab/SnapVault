@@ -14,10 +14,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -342,136 +353,176 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
 
         // Layer 1: Active screen content (screens with internal blur pills manage their own hazeSource at zIndex = 1f)
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-            if (showSettingsPage) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .hazeSource(state = hazeState, zIndex = 1f)
-                ) {
-                    SettingsScreen(
-                        initialGeminiKey = viewModel.getGeminiApiKey(),
-                        initialTmdbKey = viewModel.getTmdbApiKey(),
-                        geminiModel = uiState.geminiModel,
-                        geminiStatus = uiState.geminiKeyStatus,
-                        tmdbStatus = uiState.tmdbKeyStatus,
-                        autoScanEnabled = uiState.autoScanEnabled,
-                        autoScanIntervalMinutes = uiState.autoScanIntervalMinutes,
-                        isScanning = uiState.isScanning,
-                        availableFolders = uiState.availableFolders,
-                        selectedFolders = uiState.selectedFolders,
-                        themeStyle = uiState.themeStyle,
-                        darkMode = uiState.darkMode,
-                        onBack = { showSettingsPage = false },
-                        onVerifyGemini = viewModel::verifyAndSaveGeminiKey,
-                        onVerifyTmdb = viewModel::verifyAndSaveTmdbKey,
-                        onSelectGeminiModel = viewModel::setGeminiModel,
-                        onScanNow = ::requestPermissionsAndScan,
-                        onOpenFolderPicker = viewModel::loadDeviceFolders,
-                        onToggleFolder = viewModel::toggleScanFolder,
-                        onUpdateAutoScan = { enabled, mins -> viewModel.updateAutoScan(context, enabled, mins) },
-                        onSelectThemeStyle = viewModel::setThemeStyle,
-                        onSelectDarkMode = viewModel::setDarkMode
-                    )
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(dockNestedScrollConnection)
-                        .statusBarsPadding()
-                ) {
-                    when (activeTab) {
-                        NavTab.HOME -> Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .hazeSource(state = hazeState, zIndex = 1f)
-                        ) {
-                            HomeScreen(
-                                movies = movies,
-                                hasGeminiKey = uiState.hasGeminiKey,
-                                selectedMovieDetails = uiState.selectedMovieDetails,
-                                isMovieDetailsLoading = uiState.isMovieDetailsLoading,
-                                movieDetailsError = uiState.movieDetailsError,
-                                onOpenSettings = { showSettingsPage = true },
-                                onToggleMovieWatched = viewModel::toggleMovieWatched,
-                                onDeleteMovie = viewModel::deleteMovie,
-                                onLoadMovieDetails = viewModel::loadMovieDetails,
-                                onClearMovieDetails = viewModel::clearMovieDetails,
-                                onHeroPosterChanged = { activeHomePosterUrl = it }
-                            )
-                        }
-
-                        NavTab.RADAR -> RadarScreen(
-                            items = uiState.radarItems,
-                            isLoading = uiState.isRadarLoading,
-                            errorMessage = uiState.radarError,
-                            hasTmdbKey = uiState.hasTmdbKey,
-                            hasLibraryMovies = movies.isNotEmpty(),
-                            hazeState = hazeState,
-                            onRefresh = { viewModel.refreshRadar(force = true) },
-                            onSaveToLibrary = viewModel::saveRadarRecommendation,
-                            onOpenSettings = { showSettingsPage = true }
+            AnimatedContent(
+                targetState = showSettingsPage,
+                transitionSpec = {
+                    if (targetState) {
+                        (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 5 } +
+                            fadeIn(tween(220))) togetherWith
+                            (slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 10 } +
+                                fadeOut(tween(180)))
+                    } else {
+                        (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 10 } +
+                            fadeIn(tween(200))) togetherWith
+                            (slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 5 } +
+                                fadeOut(tween(180)))
+                    } using SizeTransform(clip = false)
+                },
+                label = "settingsTransition"
+            ) { isSettings ->
+                if (isSettings) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .hazeSource(state = hazeState, zIndex = 1f)
+                    ) {
+                        SettingsScreen(
+                            initialGeminiKey = viewModel.getGeminiApiKey(),
+                            initialTmdbKey = viewModel.getTmdbApiKey(),
+                            geminiModel = uiState.geminiModel,
+                            geminiStatus = uiState.geminiKeyStatus,
+                            tmdbStatus = uiState.tmdbKeyStatus,
+                            autoScanEnabled = uiState.autoScanEnabled,
+                            autoScanIntervalMinutes = uiState.autoScanIntervalMinutes,
+                            isScanning = uiState.isScanning,
+                            availableFolders = uiState.availableFolders,
+                            selectedFolders = uiState.selectedFolders,
+                            themeStyle = uiState.themeStyle,
+                            darkMode = uiState.darkMode,
+                            onBack = { showSettingsPage = false },
+                            onVerifyGemini = viewModel::verifyAndSaveGeminiKey,
+                            onVerifyTmdb = viewModel::verifyAndSaveTmdbKey,
+                            onSelectGeminiModel = viewModel::setGeminiModel,
+                            onScanNow = ::requestPermissionsAndScan,
+                            onOpenFolderPicker = viewModel::loadDeviceFolders,
+                            onToggleFolder = viewModel::toggleScanFolder,
+                            onUpdateAutoScan = { enabled, mins -> viewModel.updateAutoScan(context, enabled, mins) },
+                            onSelectThemeStyle = viewModel::setThemeStyle,
+                            onSelectDarkMode = viewModel::setDarkMode
                         )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(dockNestedScrollConnection)
+                            .statusBarsPadding()
+                    ) {
+                        AnimatedContent(
+                            targetState = activeTab,
+                            transitionSpec = {
+                                val forward = targetState.ordinal >= initialState.ordinal
+                                val enterSlide = slideInHorizontally(
+                                    animationSpec = tween(240, easing = FastOutSlowInEasing)
+                                ) { width -> if (forward) width / 12 else -width / 12 }
+                                val exitSlide = slideOutHorizontally(
+                                    animationSpec = tween(190, easing = FastOutSlowInEasing)
+                                ) { width -> if (forward) -width / 12 else width / 12 }
+                                (enterSlide + fadeIn(tween(220))) togetherWith
+                                    (exitSlide + fadeOut(tween(160))) using
+                                    SizeTransform(clip = false)
+                            },
+                            label = "tabTransition"
+                        ) { tab ->
+                            when (tab) {
+                                NavTab.HOME -> Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .hazeSource(state = hazeState, zIndex = 1f)
+                                ) {
+                                    HomeScreen(
+                                        movies = movies,
+                                        hasGeminiKey = uiState.hasGeminiKey,
+                                        selectedMovieDetails = uiState.selectedMovieDetails,
+                                        isMovieDetailsLoading = uiState.isMovieDetailsLoading,
+                                        movieDetailsError = uiState.movieDetailsError,
+                                        onOpenSettings = { showSettingsPage = true },
+                                        onToggleMovieWatched = viewModel::toggleMovieWatched,
+                                        onDeleteMovie = viewModel::deleteMovie,
+                                        onLoadMovieDetails = viewModel::loadMovieDetails,
+                                        onClearMovieDetails = viewModel::clearMovieDetails,
+                                        onHeroPosterChanged = { activeHomePosterUrl = it }
+                                    )
+                                }
 
-                        NavTab.LISTS -> ListsScreen(
-                            listItems = listItems,
-                            calendarEvents = calendarEvents,
-                            screenshots = screenshots,
-                            savedLinks = savedLinks,
-                            hazeState = hazeState,
-                            onToggleListItem = viewModel::toggleListItem,
-                            onDeleteListItem = viewModel::deleteListItem,
-                            onAddManualListItem = viewModel::addManualListItem,
-                            onSyncCalendarEvent = ::requestCalendarAndSync,
-                            onDeleteCalendarEvent = viewModel::deleteCalendarEvent
-                        )
+                                NavTab.RADAR -> RadarScreen(
+                                    items = uiState.radarItems,
+                                    isLoading = uiState.isRadarLoading,
+                                    errorMessage = uiState.radarError,
+                                    hasTmdbKey = uiState.hasTmdbKey,
+                                    hasLibraryMovies = movies.isNotEmpty(),
+                                    hazeState = hazeState,
+                                    onRefresh = { viewModel.refreshRadar(force = true) },
+                                    onSaveToLibrary = viewModel::saveRadarRecommendation,
+                                    onOpenSettings = { showSettingsPage = true }
+                                )
 
-                        NavTab.SCREENSHOTS -> Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .hazeSource(state = hazeState, zIndex = 1f)
-                        ) {
-                            ScreenshotsScreen(
-                                screenshots = screenshots,
-                                onScanClick = ::requestPermissionsAndScan,
-                                onAnalyzeSingle = viewModel::analyzeSingleScreenshot,
-                                onDeleteFromTrash = viewModel::deleteScreenshotFromTrash,
-                                onClearAllTrashed = viewModel::clearAllTrashedScreenshots
-                            )
-                        }
+                                NavTab.LISTS -> ListsScreen(
+                                    listItems = listItems,
+                                    calendarEvents = calendarEvents,
+                                    screenshots = screenshots,
+                                    savedLinks = savedLinks,
+                                    hazeState = hazeState,
+                                    onToggleListItem = viewModel::toggleListItem,
+                                    onDeleteListItem = viewModel::deleteListItem,
+                                    onAddManualListItem = viewModel::addManualListItem,
+                                    onSyncCalendarEvent = ::requestCalendarAndSync,
+                                    onDeleteCalendarEvent = viewModel::deleteCalendarEvent
+                                )
 
-                        NavTab.CLEANER -> Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .hazeSource(state = hazeState, zIndex = 1f)
-                        ) {
-                            CleanerScreen(
-                                queue = cleanerQueue,
-                                canUndo = uiState.lastKeptScreenshotId != null,
-                                onKeep = viewModel::swipeRightKeep,
-                                onDeleteFileKeepData = viewModel::swipeLeftDeleteFileKeepData,
-                                onUndo = viewModel::undoLastKeep,
-                                onScanClick = ::requestPermissionsAndScan
-                            )
-                        }
+                                NavTab.SCREENSHOTS -> Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .hazeSource(state = hazeState, zIndex = 1f)
+                                ) {
+                                    ScreenshotsScreen(
+                                        screenshots = screenshots,
+                                        onScanClick = ::requestPermissionsAndScan,
+                                        onAnalyzeSingle = viewModel::analyzeSingleScreenshot,
+                                        onDeleteFromTrash = viewModel::deleteScreenshotFromTrash,
+                                        onClearAllTrashed = viewModel::clearAllTrashedScreenshots
+                                    )
+                                }
 
-                        NavTab.LINKS -> Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .hazeSource(state = hazeState, zIndex = 1f)
-                        ) {
-                            LinksScreen(
-                                links = savedLinks,
-                                onAddLink = viewModel::ingestSharedLink,
-                                onDeleteLink = viewModel::deleteLink
-                            )
+                                NavTab.CLEANER -> Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .hazeSource(state = hazeState, zIndex = 1f)
+                                ) {
+                                    CleanerScreen(
+                                        queue = cleanerQueue,
+                                        canUndo = uiState.lastKeptScreenshotId != null,
+                                        onKeep = viewModel::swipeRightKeep,
+                                        onDeleteFileKeepData = viewModel::swipeLeftDeleteFileKeepData,
+                                        onUndo = viewModel::undoLastKeep,
+                                        onScanClick = ::requestPermissionsAndScan
+                                    )
+                                }
+
+                                NavTab.LINKS -> Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .hazeSource(state = hazeState, zIndex = 1f)
+                                ) {
+                                    LinksScreen(
+                                        links = savedLinks,
+                                        onAddLink = viewModel::ingestSharedLink,
+                                        onDeleteLink = viewModel::deleteLink
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        if (!showSettingsPage) {
+        AnimatedVisibility(
+            visible = !showSettingsPage,
+            enter = fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 2 },
+            exit = fadeOut(tween(150)) + slideOutVertically(tween(160)) { it / 2 },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
             SlimIconBottomDock(
                 activeTab = activeTab,
                 visible = dockVisible,
@@ -479,8 +530,7 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
                 onSelect = { tab ->
                     activeTab = tab
                     dockVisible = true
-                },
-                modifier = Modifier.align(Alignment.BottomCenter)
+                }
             )
         }
 

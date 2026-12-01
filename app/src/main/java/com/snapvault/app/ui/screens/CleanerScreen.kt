@@ -18,16 +18,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.snapvault.app.data.local.ScreenshotEntity
 import com.snapvault.app.ui.components.CategoryBadge
 import com.snapvault.app.ui.components.EmptyStateCard
+import com.snapvault.app.ui.components.hasGlobalDeletePermission
+import com.snapvault.app.ui.components.launchGlobalDeletePermissionSettings
 import com.snapvault.app.ui.theme.DeleteRed
 import com.snapvault.app.ui.theme.KeepGreen
+import com.snapvault.app.ui.theme.snapCardBorder
+import com.snapvault.app.ui.theme.snapCardColors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -46,6 +54,20 @@ fun CleanerScreen(
     onUndo: () -> Unit,
     onScanClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var hasSilentDelete by remember { mutableStateOf(hasGlobalDeletePermission(context)) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasSilentDelete = hasGlobalDeletePermission(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -73,6 +95,45 @@ fun CleanerScreen(
             if (canUndo) {
                 IconButton(onClick = onUndo) {
                     Icon(Icons.Default.Undo, contentDescription = "Undo last keep")
+                }
+            }
+        }
+
+        if (queue.isNotEmpty() && !hasSilentDelete) {
+            Spacer(Modifier.height(10.dp))
+            Card(
+                colors = snapCardColors(),
+                border = snapCardBorder(),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AdminPanelSettings,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Allow global media access to delete without prompts",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilledTonalButton(
+                        onClick = { launchGlobalDeletePermissionSettings(context) },
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Text("Allow", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
