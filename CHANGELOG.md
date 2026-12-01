@@ -32,6 +32,9 @@ All notable changes to **SnapVault** are documented in this file.
   - Eliminated per-frame `SlimIconBottomDock` recompositions and layout passes by animating `translationY` via `Modifier.graphicsLayer` and skipping off-screen `hazeEffect` blur passes when the dock is hidden.
   - Optimized `HomeScreen` `LazyVerticalGrid` with explicit `key` + `contentType` on all items, hoisted theme/color/context objects, flattened `MovieGridPosterCard` layout nodes (`drawWithCache` bottom scrims), `RGB_565` bounded Coil `ImageRequest`s (`360x540` grid / `720x1080` pager), and draw-phase-only `CinejoyWatchNextPager` scaling (`beyondViewportPageCount = 1` + isolated pager dot indicator).
   - Configured global Coil `ImageLoaderFactory` (`allowRgb565`, 25% memory cache, 128 MB disk cache, `respectCacheHeaders(false)`) and cached `SnapVaultBackdrop` aurora gradients via `Modifier.drawWithCache`.
+- **Single-Layer Blur Pills & Top Spacing (`RadarScreen.kt`, `ListsScreen.kt`)**:
+  - Replaced clickable `Surface(onClick)` wrappers on `RadarScreen` refresh/genre pills and `ListsScreen` `+ Add` / tab pills with single-layer `Box` containers (`clip(CircleShape)` -> `hazeEffect` -> `border`) so `minimumInteractiveComponentSize()` no longer creates an outer blur halo outside the pill outline.
+  - Increased top list `contentPadding` (`124.dp` on Radar, `132.dp` on Lists & Events) so floating blur pills never overlap the first section header or card.
 - **Version Bump**: Updated `versionCode` to `7` and `versionName` to `"2.2.0"`.
 
 ## [2.1.0] - 2026-11-28

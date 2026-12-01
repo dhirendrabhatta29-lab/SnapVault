@@ -1,6 +1,7 @@
 package com.snapvault.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -74,7 +75,7 @@ fun RadarScreen(
         }
     }
 
-    val topContentPadding = if (availableGenres.isNotEmpty()) 118.dp else 70.dp
+    val topContentPadding = if (availableGenres.isNotEmpty()) 124.dp else 72.dp
 
     PullToRefreshBox(
         isRefreshing = isLoading,
@@ -245,25 +246,27 @@ fun RadarScreen(
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold
                     )
-                    Surface(
-                        onClick = onRefresh,
-                        enabled = !isLoading && hasTmdbKey && hasLibraryMovies,
-                        shape = CircleShape,
-                        color = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        border = snapBlurBorder(),
-                        shadowElevation = 0.dp,
+                    val blurStyle = snapBlurStyle()
+                    val blurBorder = snapBlurBorder()
+                    val refreshEnabled = !isLoading && hasTmdbKey && hasLibraryMovies
+                    Box(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .hazeEffect(state = hazeState, style = snapBlurStyle())
+                            .hazeEffect(state = hazeState, style = blurStyle)
+                            .border(blurBorder, CircleShape)
+                            .clickable(enabled = refreshEnabled, onClick = onRefresh),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (isLoading) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Default.Refresh, contentDescription = "Refresh Radar", modifier = Modifier.size(20.dp))
-                            }
+                        if (isLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = "Refresh Radar",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
@@ -391,23 +394,38 @@ private fun BlurGenreChip(
     hazeState: HazeState,
     onClick: () -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f) else Color.Transparent,
-        contentColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-        border = snapBlurBorder(),
-        shadowElevation = 0.dp,
+    val blurStyle = snapBlurStyle()
+    val blurBorder = snapBlurBorder()
+    Box(
         modifier = Modifier
+            .height(36.dp)
             .clip(CircleShape)
-            .hazeEffect(state = hazeState, style = snapBlurStyle())
+            .hazeEffect(state = hazeState, style = blurStyle)
+            .then(
+                if (selected) {
+                    Modifier.background(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                        CircleShape
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .border(blurBorder, CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            color = if (selected) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
+            },
+            maxLines = 1
         )
     }
 }

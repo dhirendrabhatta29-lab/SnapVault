@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,7 +24,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -96,7 +96,7 @@ fun ListsScreen(
         ) { currentTab ->
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 128.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 132.dp, bottom = 96.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .hazeSource(state = hazeState, zIndex = 1f)
@@ -172,7 +172,9 @@ fun ListsScreen(
             }
         }
 
-        // Floating Header + Live-Blur Pills (matching the bottom navigation pill)
+        // Floating Header + Single-Layer Live-Blur Pills (matching the bottom navigation pill)
+        val blurStyle = snapBlurStyle()
+        val blurBorder = snapBlurBorder()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -191,27 +193,29 @@ fun ListsScreen(
                     fontWeight = FontWeight.ExtraBold
                 )
                 if (activeListTab != 2) {
-                    Surface(
-                        onClick = { showAddDialog = true },
-                        shape = CircleShape,
-                        color = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        border = snapBlurBorder(),
-                        shadowElevation = 0.dp,
+                    Box(
                         modifier = Modifier
+                            .height(38.dp)
                             .clip(CircleShape)
-                            .hazeEffect(state = hazeState, style = snapBlurStyle())
+                            .hazeEffect(state = hazeState, style = blurStyle)
+                            .border(blurBorder, CircleShape)
+                            .clickable { showAddDialog = true }
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = "Add",
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -225,16 +229,12 @@ fun ListsScreen(
                 "To-Dos (${todoItems.size})",
                 "Events (${calendarEvents.size})"
             )
-            Surface(
-                shape = CircleShape,
-                color = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                border = snapBlurBorder(),
-                shadowElevation = 0.dp,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(CircleShape)
-                    .hazeEffect(state = hazeState, style = snapBlurStyle())
+                    .hazeEffect(state = hazeState, style = blurStyle)
+                    .border(blurBorder, CircleShape)
             ) {
                 Row(
                     modifier = Modifier
@@ -245,18 +245,26 @@ fun ListsScreen(
                 ) {
                     tabs.forEachIndexed { index, label ->
                         val selected = activeListTab == index
-                        Surface(
-                            onClick = { activeListTab = index },
-                            shape = CircleShape,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
-                            } else {
-                                Color.Transparent
-                            },
-                            modifier = Modifier.weight(1f)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .clip(CircleShape)
+                                .then(
+                                    if (selected) {
+                                        Modifier.background(
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                                            CircleShape
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .clickable { activeListTab = index }
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -274,9 +282,9 @@ fun ListsScreen(
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
                                         MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                                     },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
