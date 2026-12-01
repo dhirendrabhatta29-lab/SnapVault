@@ -403,36 +403,31 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
                 label = "settingsTransition"
             ) { isSettings ->
                 if (isSettings) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .hazeSource(state = hazeState, zIndex = 1f)
-                    ) {
-                        SettingsScreen(
-                            initialGeminiKey = viewModel.getGeminiApiKey(),
-                            initialTmdbKey = viewModel.getTmdbApiKey(),
-                            geminiModel = uiState.geminiModel,
-                            geminiStatus = uiState.geminiKeyStatus,
-                            tmdbStatus = uiState.tmdbKeyStatus,
-                            autoScanEnabled = uiState.autoScanEnabled,
-                            autoScanIntervalMinutes = uiState.autoScanIntervalMinutes,
-                            isScanning = uiState.isScanning,
-                            availableFolders = uiState.availableFolders,
-                            selectedFolders = uiState.selectedFolders,
-                            themeStyle = uiState.themeStyle,
-                            darkMode = uiState.darkMode,
-                            onBack = { showSettingsPage = false },
-                            onVerifyGemini = viewModel::verifyAndSaveGeminiKey,
-                            onVerifyTmdb = viewModel::verifyAndSaveTmdbKey,
-                            onSelectGeminiModel = viewModel::setGeminiModel,
-                            onScanNow = ::requestPermissionsAndScan,
-                            onOpenFolderPicker = viewModel::loadDeviceFolders,
-                            onToggleFolder = viewModel::toggleScanFolder,
-                            onUpdateAutoScan = { enabled, mins -> viewModel.updateAutoScan(context, enabled, mins) },
-                            onSelectThemeStyle = viewModel::setThemeStyle,
-                            onSelectDarkMode = viewModel::setDarkMode
-                        )
-                    }
+                    SettingsScreen(
+                        initialGeminiKey = viewModel.getGeminiApiKey(),
+                        initialTmdbKey = viewModel.getTmdbApiKey(),
+                        geminiModel = uiState.geminiModel,
+                        geminiStatus = uiState.geminiKeyStatus,
+                        tmdbStatus = uiState.tmdbKeyStatus,
+                        autoScanEnabled = uiState.autoScanEnabled,
+                        autoScanIntervalMinutes = uiState.autoScanIntervalMinutes,
+                        isScanning = uiState.isScanning,
+                        availableFolders = uiState.availableFolders,
+                        selectedFolders = uiState.selectedFolders,
+                        themeStyle = uiState.themeStyle,
+                        darkMode = uiState.darkMode,
+                        hazeState = hazeState,
+                        onBack = { showSettingsPage = false },
+                        onVerifyGemini = viewModel::verifyAndSaveGeminiKey,
+                        onVerifyTmdb = viewModel::verifyAndSaveTmdbKey,
+                        onSelectGeminiModel = viewModel::setGeminiModel,
+                        onScanNow = ::requestPermissionsAndScan,
+                        onOpenFolderPicker = viewModel::loadDeviceFolders,
+                        onToggleFolder = viewModel::toggleScanFolder,
+                        onUpdateAutoScan = { enabled, mins -> viewModel.updateAutoScan(context, enabled, mins) },
+                        onSelectThemeStyle = viewModel::setThemeStyle,
+                        onSelectDarkMode = viewModel::setDarkMode
+                    )
                 } else {
                     Box(
                         modifier = Modifier
@@ -457,25 +452,20 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
                             label = "tabTransition"
                         ) { tab ->
                             when (tab) {
-                                NavTab.HOME -> Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .hazeSource(state = hazeState, zIndex = 1f)
-                                ) {
-                                    HomeScreen(
-                                        movies = movies,
-                                        hasGeminiKey = uiState.hasGeminiKey,
-                                        selectedMovieDetails = uiState.selectedMovieDetails,
-                                        isMovieDetailsLoading = uiState.isMovieDetailsLoading,
-                                        movieDetailsError = uiState.movieDetailsError,
-                                        onOpenSettings = { showSettingsPage = true },
-                                        onToggleMovieWatched = viewModel::toggleMovieWatched,
-                                        onDeleteMovie = viewModel::deleteMovie,
-                                        onLoadMovieDetails = viewModel::loadMovieDetails,
-                                        onClearMovieDetails = viewModel::clearMovieDetails,
-                                        onHeroPosterChanged = { activeHomePosterUrl = it }
-                                    )
-                                }
+                                NavTab.HOME -> HomeScreen(
+                                    movies = movies,
+                                    hasGeminiKey = uiState.hasGeminiKey,
+                                    hazeState = hazeState,
+                                    selectedMovieDetails = uiState.selectedMovieDetails,
+                                    isMovieDetailsLoading = uiState.isMovieDetailsLoading,
+                                    movieDetailsError = uiState.movieDetailsError,
+                                    onOpenSettings = { showSettingsPage = true },
+                                    onToggleMovieWatched = viewModel::toggleMovieWatched,
+                                    onDeleteMovie = viewModel::deleteMovie,
+                                    onLoadMovieDetails = viewModel::loadMovieDetails,
+                                    onClearMovieDetails = viewModel::clearMovieDetails,
+                                    onHeroPosterChanged = { activeHomePosterUrl = it }
+                                )
 
                                 NavTab.RADAR -> RadarScreen(
                                     items = uiState.radarItems,
@@ -511,20 +501,15 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
                                     onClearAllTrashed = viewModel::clearAllTrashedScreenshots
                                 )
 
-                                NavTab.CLEANER -> Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .hazeSource(state = hazeState, zIndex = 1f)
-                                ) {
-                                    CleanerScreen(
-                                        queue = cleanerQueue,
-                                        canUndo = uiState.lastKeptScreenshotId != null,
-                                        onKeep = viewModel::swipeRightKeep,
-                                        onDeleteFileKeepData = viewModel::swipeLeftDeleteFileKeepData,
-                                        onUndo = viewModel::undoLastKeep,
-                                        onScanClick = ::requestPermissionsAndScan
-                                    )
-                                }
+                                NavTab.CLEANER -> CleanerScreen(
+                                    queue = cleanerQueue,
+                                    canUndo = uiState.lastKeptScreenshotId != null,
+                                    hazeState = hazeState,
+                                    onKeep = viewModel::swipeRightKeep,
+                                    onDeleteFileKeepData = viewModel::swipeLeftDeleteFileKeepData,
+                                    onUndo = viewModel::undoLastKeep,
+                                    onScanClick = ::requestPermissionsAndScan
+                                )
 
                                 NavTab.LINKS -> LinksScreen(
                                     links = savedLinks,
@@ -562,6 +547,7 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
         MinimalScanToast(
             message = uiState.statusMessage,
             onDismiss = viewModel::clearStatusMessage,
+            hazeState = hazeState,
             modifier = Modifier.align(Alignment.TopCenter)
         )
     }

@@ -102,6 +102,7 @@ Package: com.snapvault.app | Min SDK: 26 | Target/Compile SDK: 35 | Room DB: v4 
   * Added prominent per-card **Re-analyze** / **Analyze Now** button (with loading spinner while analyzing) and circular delete button.
 - SettingsScreen.kt:
   * Added **Instagram & Link Analyzers** section with **Sign in to Instagram (for Reels)** (opening full-screen `InstagramLoginDialog` WebView with live `sessionid=` cookie detection and `Connected` badge) and **YouTube & TikTok Link Analyzers** active status row.
-- Darker Blur Across All Buttons & Menus (CommonComponents.kt, Theme.kt, MainActivity.kt, all screens):
-  * Added `HazeTint` (`#040710` @ 68% alpha dark / `#0F172A` @ 24% alpha light) + matching `fallbackTint` to `snapBlurStyle()` so all blurred pills, chips, search bars, and the floating bottom dock are visibly darker than the page background blur.
-  * Added `snapDarkControlSurfaceColor()`, `snapDarkTonalButtonColors()`, and `snapMenuSurfaceColor()`, and applied darker frosted fills across `ScreenshotsScreen` (floating blurred search bar & chips), `CleanerScreen`, `HomeScreen`, `RadarScreen`, `ListsScreen`, `LinksScreen`, and `SettingsScreen` (cards, buttons, dropdowns, dialogs, and modal sheets).
+- Live-Updating Balanced Darker Blur Across Buttons & Menus (CommonComponents.kt, Theme.kt, MainActivity.kt, all screens):
+  * Tuned `snapBlurStyle()` to `HazeTint(Color.Black.copy(alpha = 0.28f))` (dark mode) / `Color.Black.copy(alpha = 0.14f)` (light mode) over `24.dp` blur radius so every blurred pill, dock, and button adapts live to the bright/colorful poster artwork behind it while staying just a step darker for legible text.
+  * Extended live `.hazeEffect(state = hazeState)` beyond Radar, Lists, Links, Gallery, and the Bottom Dock to the floating `HomeScreen` Settings pill, `CleanerScreen` controls (`Undo`, `Allow`, `Delete`, `Keep`), `MinimalScanToast`, and `SettingsScreen` buttons and analyzer rows.
+  * Updated `snapCardColors()`, `snapDarkControlSurfaceColor()`, `snapDarkTonalButtonColors()`, and `snapMenuSurfaceColor()` with balanced translucent dark tinting across cards, buttons, dropdowns, dialogs, and modal bottom sheets.

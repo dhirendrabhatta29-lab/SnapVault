@@ -45,9 +45,12 @@ import com.snapvault.app.data.local.AppThemeStyle
 import com.snapvault.app.ui.components.hasGlobalDeletePermission
 import com.snapvault.app.ui.components.launchGlobalDeletePermissionSettings
 import com.snapvault.app.ui.components.snapBlurBorder
+import com.snapvault.app.ui.components.snapBlurStyle
 import com.snapvault.app.ui.theme.*
 import com.snapvault.app.ui.viewmodel.KeyStatusUi
 import com.snapvault.app.ui.viewmodel.VerificationStatus
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
 
 private val GEMINI_MODEL_OPTIONS = listOf(
     "gemini-3.5-flash-lite",
@@ -79,6 +82,7 @@ fun SettingsScreen(
     selectedFolders: Set<String>,
     themeStyle: AppThemeStyle,
     darkMode: AppDarkMode,
+    hazeState: HazeState,
     onBack: () -> Unit,
     onVerifyGemini: (String) -> Unit,
     onVerifyTmdb: (String) -> Unit,
@@ -119,9 +123,9 @@ fun SettingsScreen(
     }
 
     val intervalOptions = listOf(15L to "15m", 60L to "1h", 360L to "6h")
+    val blurStyle = snapBlurStyle()
     val darkControlBg = snapDarkControlSurfaceColor()
     val darkMenuBg = snapMenuSurfaceColor()
-    val darkButtonColors = snapDarkTonalButtonColors()
     val controlBorder = snapBlurBorder()
 
     Scaffold(
@@ -136,7 +140,7 @@ fun SettingsScreen(
                             .padding(start = 8.dp)
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(darkControlBg, CircleShape)
+                            .hazeEffect(state = hazeState, style = blurStyle)
                             .border(controlBorder, CircleShape)
                             .clickable(onClick = onBack),
                         contentAlignment = Alignment.Center
@@ -209,16 +213,16 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f)
                             )
 
-                            FilledTonalIconButton(
-                                onClick = { onVerifyGemini(geminiKey) },
-                                enabled = geminiStatus.status != VerificationStatus.CHECKING,
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = darkControlBg,
-                                    contentColor = MaterialTheme.colorScheme.primary
-                                ),
+                            Box(
                                 modifier = Modifier
                                     .size(48.dp)
+                                    .clip(CircleShape)
+                                    .hazeEffect(state = hazeState, style = blurStyle)
                                     .border(controlBorder, CircleShape)
+                                    .clickable(enabled = geminiStatus.status != VerificationStatus.CHECKING) {
+                                        onVerifyGemini(geminiKey)
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
                                 if (geminiStatus.status == VerificationStatus.CHECKING) {
                                     CircularProgressIndicator(
@@ -233,7 +237,8 @@ fun SettingsScreen(
                                             VerificationStatus.FAILED -> Icons.Default.Refresh
                                             else -> Icons.Default.VerifiedUser
                                         },
-                                        contentDescription = "Save & Verify Gemini Key"
+                                        contentDescription = "Save & Verify Gemini Key",
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -305,17 +310,20 @@ fun SettingsScreen(
                                     shape = MaterialTheme.shapes.medium,
                                     modifier = Modifier.weight(1f)
                                 )
-                                FilledTonalIconButton(
-                                    onClick = { onSelectGeminiModel(customModelDraft) },
-                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                        containerColor = darkControlBg,
-                                        contentColor = MaterialTheme.colorScheme.primary
-                                    ),
+                                Box(
                                     modifier = Modifier
                                         .size(48.dp)
+                                        .clip(CircleShape)
+                                        .hazeEffect(state = hazeState, style = blurStyle)
                                         .border(controlBorder, CircleShape)
+                                        .clickable { onSelectGeminiModel(customModelDraft) },
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.Check, contentDescription = "Apply custom model")
+                                    Icon(
+                                        Icons.Default.Check,
+                                        contentDescription = "Apply custom model",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
                                 }
                             }
                         }
@@ -354,16 +362,16 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f)
                             )
 
-                            FilledTonalIconButton(
-                                onClick = { onVerifyTmdb(tmdbKey) },
-                                enabled = tmdbStatus.status != VerificationStatus.CHECKING,
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = darkControlBg,
-                                    contentColor = MaterialTheme.colorScheme.primary
-                                ),
+                            Box(
                                 modifier = Modifier
                                     .size(48.dp)
+                                    .clip(CircleShape)
+                                    .hazeEffect(state = hazeState, style = blurStyle)
                                     .border(controlBorder, CircleShape)
+                                    .clickable(enabled = tmdbStatus.status != VerificationStatus.CHECKING) {
+                                        onVerifyTmdb(tmdbKey)
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
                                 if (tmdbStatus.status == VerificationStatus.CHECKING) {
                                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -374,7 +382,8 @@ fun SettingsScreen(
                                             VerificationStatus.FAILED -> Icons.Default.Refresh
                                             else -> Icons.Default.VerifiedUser
                                         },
-                                        contentDescription = "Save & Verify TMDb Key"
+                                        contentDescription = "Save & Verify TMDb Key",
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -412,7 +421,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(darkControlBg, RoundedCornerShape(14.dp))
+                                .hazeEffect(state = hazeState, style = blurStyle)
                                 .border(controlBorder, RoundedCornerShape(14.dp))
                                 .clickable { showInstagramLoginDialog = true }
                                 .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -455,7 +464,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(darkControlBg, RoundedCornerShape(14.dp))
+                                .hazeEffect(state = hazeState, style = blurStyle)
                                 .border(controlBorder, RoundedCornerShape(14.dp))
                                 .padding(horizontal = 14.dp, vertical = 12.dp)
                         ) {
@@ -512,7 +521,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(darkControlBg, RoundedCornerShape(14.dp))
+                                .hazeEffect(state = hazeState, style = blurStyle)
                                 .border(controlBorder, RoundedCornerShape(14.dp))
                                 .clickable {
                                     onOpenFolderPicker()
@@ -542,22 +551,29 @@ fun SettingsScreen(
                             }
                         }
 
-                        FilledTonalButton(
-                            onClick = onScanNow,
-                            enabled = !isScanning,
-                            shape = RoundedCornerShape(999.dp),
-                            colors = darkButtonColors,
-                            border = controlBorder,
-                            modifier = Modifier.fillMaxWidth()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .clip(CircleShape)
+                                .hazeEffect(state = hazeState, style = blurStyle)
+                                .border(controlBorder, CircleShape)
+                                .clickable(enabled = !isScanning, onClick = onScanNow),
+                            contentAlignment = Alignment.Center
                         ) {
-                            if (isScanning) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Scanning Screenshots...")
-                            } else {
-                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Scan New Screenshots Now")
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                if (isScanning) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Scanning Screenshots...", fontWeight = FontWeight.SemiBold)
+                                } else {
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Scan New Screenshots Now", fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
 
@@ -567,7 +583,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(darkControlBg, RoundedCornerShape(14.dp))
+                                .hazeEffect(state = hazeState, style = blurStyle)
                                 .border(controlBorder, RoundedCornerShape(14.dp))
                                 .clickable { launchGlobalDeletePermissionSettings(context) }
                                 .padding(horizontal = 14.dp, vertical = 12.dp)

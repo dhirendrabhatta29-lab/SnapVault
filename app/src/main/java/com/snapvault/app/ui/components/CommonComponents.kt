@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -35,8 +36,10 @@ import com.snapvault.app.ui.theme.snapCardBorder
 import com.snapvault.app.ui.theme.snapCardColors
 import com.snapvault.app.ui.theme.snapDarkTonalButtonColors
 import com.snapvault.app.ui.theme.snapMenuSurfaceColor
+import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -46,16 +49,21 @@ import java.util.Locale
 fun snapBlurStyle(): HazeStyle {
     val isDark = LocalIsDarkTheme.current
     val tintColor = if (isDark) {
-        Color(0xFF040710).copy(alpha = 0.68f)
+        Color.Black.copy(alpha = 0.28f)
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.24f)
+        Color.Black.copy(alpha = 0.14f)
+    }
+    val fallbackColor = if (isDark) {
+        Color.Black.copy(alpha = 0.44f)
+    } else {
+        Color.Black.copy(alpha = 0.22f)
     }
     return HazeStyle(
         backgroundColor = Color.Transparent,
         tint = HazeTint(tintColor),
-        blurRadius = 26.dp,
-        noiseFactor = 0.05f,
-        fallbackTint = HazeTint(tintColor)
+        blurRadius = 24.dp,
+        noiseFactor = 0.04f,
+        fallbackTint = HazeTint(fallbackColor)
     )
 }
 
@@ -64,7 +72,7 @@ fun snapBlurBorder(): BorderStroke {
     val isDark = LocalIsDarkTheme.current
     return BorderStroke(
         0.75.dp,
-        if (isDark) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.16f)
+        if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.14f)
     )
 }
 
@@ -150,7 +158,8 @@ fun CategoryBadge(category: String, modifier: Modifier = Modifier) {
 fun MinimalScanToast(
     message: String?,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hazeState: HazeState? = null
 ) {
     LaunchedEffect(message) {
         if (!message.isNullOrBlank()) {
@@ -167,12 +176,20 @@ fun MinimalScanToast(
             .statusBarsPadding()
             .padding(top = 10.dp, start = 20.dp, end = 20.dp)
     ) {
+        val blurStyle = snapBlurStyle()
         Surface(
             onClick = onDismiss,
             shape = CircleShape,
-            color = snapMenuSurfaceColor(),
+            color = if (hazeState != null) Color.Transparent else snapMenuSurfaceColor(),
             border = snapBlurBorder(),
-            shadowElevation = 6.dp
+            shadowElevation = if (hazeState != null) 0.dp else 6.dp,
+            modifier = if (hazeState != null) {
+                Modifier
+                    .clip(CircleShape)
+                    .hazeEffect(state = hazeState, style = blurStyle)
+            } else {
+                Modifier
+            }
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),

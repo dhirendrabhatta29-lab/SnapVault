@@ -3,6 +3,8 @@ package com.snapvault.app.ui.screens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -33,12 +35,14 @@ import com.snapvault.app.ui.components.EmptyStateCard
 import com.snapvault.app.ui.components.hasGlobalDeletePermission
 import com.snapvault.app.ui.components.launchGlobalDeletePermissionSettings
 import com.snapvault.app.ui.components.snapBlurBorder
+import com.snapvault.app.ui.components.snapBlurStyle
 import com.snapvault.app.ui.theme.DeleteRed
 import com.snapvault.app.ui.theme.KeepGreen
 import com.snapvault.app.ui.theme.snapCardBorder
 import com.snapvault.app.ui.theme.snapCardColors
-import com.snapvault.app.ui.theme.snapDarkControlSurfaceColor
-import com.snapvault.app.ui.theme.snapDarkTonalButtonColors
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -52,6 +56,7 @@ import kotlin.math.roundToInt
 fun CleanerScreen(
     queue: List<ScreenshotEntity>,
     canUndo: Boolean,
+    hazeState: HazeState,
     onKeep: (ScreenshotEntity) -> Unit,
     onDeleteFileKeepData: (ScreenshotEntity) -> Unit,
     onUndo: () -> Unit,
@@ -59,6 +64,8 @@ fun CleanerScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val blurStyle = snapBlurStyle()
+    val blurBorder = snapBlurBorder()
     var hasSilentDelete by remember { mutableStateOf(hasGlobalDeletePermission(context)) }
 
     DisposableEffect(lifecycleOwner, context) {
@@ -96,16 +103,16 @@ fun CleanerScreen(
                 )
             }
             if (canUndo) {
-                Surface(
-                    onClick = onUndo,
-                    shape = CircleShape,
-                    color = snapDarkControlSurfaceColor(),
-                    border = snapBlurBorder(),
-                    modifier = Modifier.size(40.dp)
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .hazeEffect(state = hazeState, style = blurStyle)
+                        .border(blurBorder, CircleShape)
+                        .clickable(onClick = onUndo),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Undo, contentDescription = "Undo last keep", modifier = Modifier.size(20.dp))
-                    }
+                    Icon(Icons.Default.Undo, contentDescription = "Undo last keep", modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -137,15 +144,22 @@ fun CleanerScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
-                    FilledTonalButton(
-                        onClick = { launchGlobalDeletePermissionSettings(context) },
-                        shape = CircleShape,
-                        colors = snapDarkTonalButtonColors(),
-                        border = snapBlurBorder(),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(32.dp)
+                    Box(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .clip(CircleShape)
+                            .hazeEffect(state = hazeState, style = blurStyle)
+                            .border(blurBorder, CircleShape)
+                            .clickable { launchGlobalDeletePermissionSettings(context) }
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("Allow", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "Allow",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
             }
@@ -174,7 +188,8 @@ fun CleanerScreen(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .hazeSource(state = hazeState, zIndex = 1f),
                 contentAlignment = Alignment.Center
             ) {
                 // Background preview card
@@ -229,43 +244,45 @@ fun CleanerScreen(
 
             Spacer(Modifier.height(18.dp))
 
-            // Action Buttons (Left = Delete file, Right = Keep)
+            // Action Buttons (Left = Delete file, Right = Keep) with live darker backdrop blur
             Row(
                 horizontalArrangement = Arrangement.spacedBy(32.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    onClick = { onDeleteFileKeepData(topCard) },
-                    shape = CircleShape,
-                    color = snapDarkControlSurfaceColor(),
-                    border = BorderStroke(1.5.dp, DeleteRed.copy(alpha = 0.85f)),
-                    modifier = Modifier.size(68.dp)
+                Box(
+                    modifier = Modifier
+                        .size(68.dp)
+                        .clip(CircleShape)
+                        .hazeEffect(state = hazeState, style = blurStyle)
+                        .background(DeleteRed.copy(alpha = 0.08f), CircleShape)
+                        .border(BorderStroke(1.5.dp, DeleteRed.copy(alpha = 0.80f)), CircleShape)
+                        .clickable { onDeleteFileKeepData(topCard) },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Default.DeleteOutline,
-                            contentDescription = "Delete screenshot",
-                            tint = DeleteRed,
-                            modifier = Modifier.size(32.dp)
-                        )
-                    }
+                    Icon(
+                        Icons.Default.DeleteOutline,
+                        contentDescription = "Delete screenshot",
+                        tint = DeleteRed,
+                        modifier = Modifier.size(32.dp)
+                    )
                 }
 
-                Surface(
-                    onClick = { onKeep(topCard) },
-                    shape = CircleShape,
-                    color = snapDarkControlSurfaceColor(),
-                    border = BorderStroke(1.5.dp, KeepGreen.copy(alpha = 0.85f)),
-                    modifier = Modifier.size(68.dp)
+                Box(
+                    modifier = Modifier
+                        .size(68.dp)
+                        .clip(CircleShape)
+                        .hazeEffect(state = hazeState, style = blurStyle)
+                        .background(KeepGreen.copy(alpha = 0.08f), CircleShape)
+                        .border(BorderStroke(1.5.dp, KeepGreen.copy(alpha = 0.80f)), CircleShape)
+                        .clickable { onKeep(topCard) },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Default.Favorite,
-                            contentDescription = "Keep screenshot",
-                            tint = KeepGreen,
-                            modifier = Modifier.size(32.dp)
-                        )
-                    }
+                    Icon(
+                        Icons.Default.Favorite,
+                        contentDescription = "Keep screenshot",
+                        tint = KeepGreen,
+                        modifier = Modifier.size(32.dp)
+                    )
                 }
             }
             Spacer(Modifier.height(8.dp))

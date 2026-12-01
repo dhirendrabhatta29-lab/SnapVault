@@ -350,8 +350,8 @@ fun SnapVaultBackdrop(
 
 /**
  * Helper returning adaptive card container colors & specular glass borders for the active theme.
- * Uses darker frosted layers in dark mode (and deeper smoked frost in light mode) so cards,
- * menus, and controls stand out crisply above the ambient blurred background.
+ * Uses subtle translucent tinting so the live blurred poster backdrop shines through and
+ * updates dynamically across every page while keeping text crisp.
  */
 @Composable
 fun snapCardColors(): CardColors {
@@ -360,15 +360,15 @@ fun snapCardColors(): CardColors {
     val contentColor = MaterialTheme.colorScheme.onSurface
     return when (style) {
         AppThemeStyle.LIQUID_GLASS -> CardDefaults.cardColors(
-            containerColor = if (isDark) Color(0xFF040813).copy(alpha = 0.62f) else Color(0xFFD0DFEF).copy(alpha = 0.72f),
+            containerColor = if (isDark) Color.Black.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.54f),
             contentColor = contentColor
         )
         AppThemeStyle.MATERIAL_EXPRESSIVE -> CardDefaults.cardColors(
-            containerColor = if (isDark) Color(0xFF0B0814).copy(alpha = 0.70f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.84f),
+            containerColor = if (isDark) Color.Black.copy(alpha = 0.28f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
             contentColor = contentColor
         )
         AppThemeStyle.CLASSIC -> CardDefaults.cardColors(
-            containerColor = if (isDark) Color(0xFF0A0D16).copy(alpha = 0.74f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.70f),
+            containerColor = if (isDark) Color.Black.copy(alpha = 0.34f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f),
             contentColor = contentColor
         )
     }
@@ -377,20 +377,20 @@ fun snapCardColors(): CardColors {
 @Composable
 fun snapDarkControlSurfaceColor(): Color {
     val isDark = LocalIsDarkTheme.current
-    return if (isDark) Color(0xFF040710).copy(alpha = 0.74f) else Color(0xFF0F172A).copy(alpha = 0.16f)
+    return if (isDark) Color.Black.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.11f)
 }
 
 @Composable
 fun snapMenuSurfaceColor(): Color {
     val isDark = LocalIsDarkTheme.current
-    return if (isDark) Color(0xFF060A15).copy(alpha = 0.96f) else Color(0xFFDDE7F4)
+    return if (isDark) Color(0xFF0A0E18).copy(alpha = 0.86f) else Color(0xFFE3ECF7).copy(alpha = 0.94f)
 }
 
 @Composable
 fun snapDarkTonalButtonColors(): ButtonColors {
     val isDark = LocalIsDarkTheme.current
     return ButtonDefaults.filledTonalButtonColors(
-        containerColor = if (isDark) Color(0xFF050914).copy(alpha = 0.82f) else Color(0xFF0F172A).copy(alpha = 0.16f),
+        containerColor = if (isDark) Color.Black.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.13f),
         contentColor = MaterialTheme.colorScheme.onSurface
     )
 }

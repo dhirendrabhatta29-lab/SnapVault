@@ -46,7 +46,12 @@ import coil.size.Precision
 import com.snapvault.app.data.local.MovieEntity
 import com.snapvault.app.data.repository.TmdbRichMovieDetails
 import com.snapvault.app.ui.components.EmptyStateCard
+import com.snapvault.app.ui.components.snapBlurBorder
+import com.snapvault.app.ui.components.snapBlurStyle
 import com.snapvault.app.ui.theme.*
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.util.Locale
@@ -55,14 +60,15 @@ import kotlin.random.Random
 
 private val WatchNextCardShape = RoundedCornerShape(24.dp)
 private val PosterCardShape = RoundedCornerShape(18.dp)
-private val PagerRatingBg = Color(0xFF040710).copy(alpha = 0.78f)
-private val GridRatingBg = Color(0xFF040710).copy(alpha = 0.80f)
+private val PagerRatingBg = Color.Black.copy(alpha = 0.56f)
+private val GridRatingBg = Color.Black.copy(alpha = 0.58f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     movies: List<MovieEntity>,
     hasGeminiKey: Boolean,
+    hazeState: HazeState,
     selectedMovieDetails: TmdbRichMovieDetails? = null,
     isMovieDetailsLoading: Boolean = false,
     movieDetailsError: String? = null,
@@ -117,59 +123,48 @@ fun HomeScreen(
         }
     }
 
-    PullToRefreshBox(
-        isRefreshing = isShuffling,
-        onRefresh = {
-            isShuffling = true
-            shuffleSeed++
-        },
-        modifier = Modifier.fillMaxSize()
-    ) {
-        LazyVerticalGrid(
-            state = gridState,
-            columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxSize()
+    val blurStyle = snapBlurStyle()
+    val blurBorder = snapBlurBorder()
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = isShuffling,
+            onRefresh = {
+                isShuffling = true
+                shuffleSeed++
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = hazeState, zIndex = 1f)
         ) {
-            // Minimal Header: ONLY "SnapVault" on left + Settings icon on right
-            item(
-                key = "header",
-                contentType = "header",
-                span = { GridItemSpan(maxLineSpan) }
+            LazyVerticalGrid(
+                state = gridState,
+                columns = GridCells.Fixed(2),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxSize()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                // Minimal Header: "SnapVault" on left (with clearance for floating live-blur Settings button)
+                item(
+                    key = "header",
+                    contentType = "header",
+                    span = { GridItemSpan(maxLineSpan) }
                 ) {
-                    Text(
-                        text = "SnapVault",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1
-                    )
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(snapDarkControlSurfaceColor(), CircleShape)
-                            .border(com.snapvault.app.ui.components.snapBlurBorder(), CircleShape)
-                            .clickable(onClick = onOpenSettings),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, bottom = 2.dp, end = 52.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Settings,
-                            contentDescription = "Settings",
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(22.dp)
+                        Text(
+                            text = "SnapVault",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
                         )
                     }
                 }
-            }
 
             if (!hasGeminiKey) {
                 item(
@@ -281,6 +276,27 @@ fun HomeScreen(
                     )
                 }
             }
+        }
+        }
+
+        // Floating live-blurred Settings pill synced with the background & scrolling posters
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 12.dp, end = 16.dp)
+                .size(40.dp)
+                .clip(CircleShape)
+                .hazeEffect(state = hazeState, style = blurStyle)
+                .border(blurBorder, CircleShape)
+                .clickable(onClick = onOpenSettings),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Settings,
+                contentDescription = "Settings",
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(21.dp)
+            )
         }
     }
 
