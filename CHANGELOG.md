@@ -27,6 +27,11 @@ All notable changes to **SnapVault** are documented in this file.
 ### Fixed
 - **Zero-Prompt Global Silent Deletion**: Added `MANAGE_MEDIA` and `MANAGE_EXTERNAL_STORAGE` support in `AndroidManifest.xml` and `MediaStoreScanner` (plus a 1-tap permission prompt in `CleanerScreen` and live status row in `SettingsScreen`) so swiping left in Cleaner deletes files silently without per-file system confirmation popups.
 - **Startup & Migration Stability**: Fixed Room schema migration crashes (`MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_1_3`, `MIGRATION_3_4`) and `ShoppingShowcaseCard` button overlap by removing the redundant circular select button next to the delete `X` icon.
+- **120Hz HomeScreen Scrolling Smoothness Patch (`HomeScreen.kt`, `MainActivity.kt`, `Theme.kt`, `SnapVaultApp.kt`)**:
+  - Enabled display peak refresh rate (`120f` / `120Hz` via `View.requestedFrameRate` on Android 15+) on the Compose host view so adaptive-refresh displays stay at 120Hz during flings instead of stepping down to 60Hz/90Hz.
+  - Eliminated per-frame `SlimIconBottomDock` recompositions and layout passes by animating `translationY` via `Modifier.graphicsLayer` and skipping off-screen `hazeEffect` blur passes when the dock is hidden.
+  - Optimized `HomeScreen` `LazyVerticalGrid` with explicit `key` + `contentType` on all items, hoisted theme/color/context objects, flattened `MovieGridPosterCard` layout nodes (`drawWithCache` bottom scrims), `RGB_565` bounded Coil `ImageRequest`s (`360x540` grid / `720x1080` pager), and draw-phase-only `CinejoyWatchNextPager` scaling (`beyondViewportPageCount = 1` + isolated pager dot indicator).
+  - Configured global Coil `ImageLoaderFactory` (`allowRgb565`, 25% memory cache, 128 MB disk cache, `respectCacheHeaders(false)`) and cached `SnapVaultBackdrop` aurora gradients via `Modifier.drawWithCache`.
 - **Version Bump**: Updated `versionCode` to `7` and `versionName` to `"2.2.0"`.
 
 ## [2.1.0] - 2026-11-28

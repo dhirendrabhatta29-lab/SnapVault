@@ -12,7 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -207,75 +207,79 @@ fun SnapVaultBackdrop(
 
     val auroraModifier = modifier
         .background(baseColor)
-        .drawBehind {
+        .drawWithCache {
             val w = size.width
             val h = size.height
-            when (style) {
+            val circles: List<Triple<Brush, Offset, Float>> = when (style) {
                 AppThemeStyle.LIQUID_GLASS -> {
                     if (isDark) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color(0x5C38BDF8), Color.Transparent),
-                                center = Offset(w * 0.14f, h * 0.10f),
-                                radius = w * 0.92f
+                        listOf(
+                            Triple(
+                                Brush.radialGradient(
+                                    colors = listOf(Color(0x5C38BDF8), Color.Transparent),
+                                    center = Offset(w * 0.14f, h * 0.10f),
+                                    radius = w * 0.92f
+                                ),
+                                Offset(w * 0.14f, h * 0.10f),
+                                w * 0.92f
                             ),
-                            center = Offset(w * 0.14f, h * 0.10f),
-                            radius = w * 0.92f
-                        )
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color(0x54818CF8), Color.Transparent),
-                                center = Offset(w * 0.90f, h * 0.42f),
-                                radius = w * 0.95f
+                            Triple(
+                                Brush.radialGradient(
+                                    colors = listOf(Color(0x54818CF8), Color.Transparent),
+                                    center = Offset(w * 0.90f, h * 0.42f),
+                                    radius = w * 0.95f
+                                ),
+                                Offset(w * 0.90f, h * 0.42f),
+                                w * 0.95f
                             ),
-                            center = Offset(w * 0.90f, h * 0.42f),
-                            radius = w * 0.95f
-                        )
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color(0x472DD4BF), Color.Transparent),
-                                center = Offset(w * 0.16f, h * 0.80f),
-                                radius = w * 0.90f
+                            Triple(
+                                Brush.radialGradient(
+                                    colors = listOf(Color(0x472DD4BF), Color.Transparent),
+                                    center = Offset(w * 0.16f, h * 0.80f),
+                                    radius = w * 0.90f
+                                ),
+                                Offset(w * 0.16f, h * 0.80f),
+                                w * 0.90f
                             ),
-                            center = Offset(w * 0.16f, h * 0.80f),
-                            radius = w * 0.90f
-                        )
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color(0x36C084FC), Color.Transparent),
-                                center = Offset(w * 0.82f, h * 0.92f),
-                                radius = w * 0.78f
-                            ),
-                            center = Offset(w * 0.82f, h * 0.92f),
-                            radius = w * 0.78f
+                            Triple(
+                                Brush.radialGradient(
+                                    colors = listOf(Color(0x36C084FC), Color.Transparent),
+                                    center = Offset(w * 0.82f, h * 0.92f),
+                                    radius = w * 0.78f
+                                ),
+                                Offset(w * 0.82f, h * 0.92f),
+                                w * 0.78f
+                            )
                         )
                     } else {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color(0x737DD3FC), Color.Transparent),
-                                center = Offset(w * 0.12f, h * 0.10f),
-                                radius = w * 0.90f
+                        listOf(
+                            Triple(
+                                Brush.radialGradient(
+                                    colors = listOf(Color(0x737DD3FC), Color.Transparent),
+                                    center = Offset(w * 0.12f, h * 0.10f),
+                                    radius = w * 0.90f
+                                ),
+                                Offset(w * 0.12f, h * 0.10f),
+                                w * 0.90f
                             ),
-                            center = Offset(w * 0.12f, h * 0.10f),
-                            radius = w * 0.90f
-                        )
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color(0x66C4B5FD), Color.Transparent),
-                                center = Offset(w * 0.88f, h * 0.46f),
-                                radius = w * 0.95f
+                            Triple(
+                                Brush.radialGradient(
+                                    colors = listOf(Color(0x66C4B5FD), Color.Transparent),
+                                    center = Offset(w * 0.88f, h * 0.46f),
+                                    radius = w * 0.95f
+                                ),
+                                Offset(w * 0.88f, h * 0.46f),
+                                w * 0.95f
                             ),
-                            center = Offset(w * 0.88f, h * 0.46f),
-                            radius = w * 0.95f
-                        )
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color(0x5E99F6E4), Color.Transparent),
-                                center = Offset(w * 0.20f, h * 0.84f),
-                                radius = w * 0.85f
-                            ),
-                            center = Offset(w * 0.20f, h * 0.84f),
-                            radius = w * 0.85f
+                            Triple(
+                                Brush.radialGradient(
+                                    colors = listOf(Color(0x5E99F6E4), Color.Transparent),
+                                    center = Offset(w * 0.20f, h * 0.84f),
+                                    radius = w * 0.85f
+                                ),
+                                Offset(w * 0.20f, h * 0.84f),
+                                w * 0.85f
+                            )
                         )
                     }
                 }
@@ -284,48 +288,57 @@ fun SnapVaultBackdrop(
                     val alphaTop = if (isDark) 0.34f else 0.28f
                     val alphaMid = if (isDark) 0.28f else 0.22f
                     val alphaBot = if (isDark) 0.22f else 0.18f
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF8B5CF6).copy(alpha = alphaTop), Color.Transparent),
-                            center = Offset(w * 0.16f, h * 0.10f),
-                            radius = w * 0.92f
+                    listOf(
+                        Triple(
+                            Brush.radialGradient(
+                                colors = listOf(Color(0xFF8B5CF6).copy(alpha = alphaTop), Color.Transparent),
+                                center = Offset(w * 0.16f, h * 0.10f),
+                                radius = w * 0.92f
+                            ),
+                            Offset(w * 0.16f, h * 0.10f),
+                            w * 0.92f
                         ),
-                        center = Offset(w * 0.16f, h * 0.10f),
-                        radius = w * 0.92f
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFEC4899).copy(alpha = alphaMid), Color.Transparent),
-                            center = Offset(w * 0.88f, h * 0.46f),
-                            radius = w * 0.92f
+                        Triple(
+                            Brush.radialGradient(
+                                colors = listOf(Color(0xFFEC4899).copy(alpha = alphaMid), Color.Transparent),
+                                center = Offset(w * 0.88f, h * 0.46f),
+                                radius = w * 0.92f
+                            ),
+                            Offset(w * 0.88f, h * 0.46f),
+                            w * 0.92f
                         ),
-                        center = Offset(w * 0.88f, h * 0.46f),
-                        radius = w * 0.92f
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF14B8A6).copy(alpha = alphaBot), Color.Transparent),
-                            center = Offset(w * 0.18f, h * 0.86f),
-                            radius = w * 0.85f
-                        ),
-                        center = Offset(w * 0.18f, h * 0.86f),
-                        radius = w * 0.85f
+                        Triple(
+                            Brush.radialGradient(
+                                colors = listOf(Color(0xFF14B8A6).copy(alpha = alphaBot), Color.Transparent),
+                                center = Offset(w * 0.18f, h * 0.86f),
+                                radius = w * 0.85f
+                            ),
+                            Offset(w * 0.18f, h * 0.86f),
+                            w * 0.85f
+                        )
                     )
                 }
 
                 AppThemeStyle.CLASSIC -> {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                primaryColor.copy(alpha = if (isDark) 0.18f else 0.12f),
-                                Color.Transparent
+                    listOf(
+                        Triple(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    primaryColor.copy(alpha = if (isDark) 0.18f else 0.12f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(w * 0.82f, h * 0.08f),
+                                radius = w * 0.90f
                             ),
-                            center = Offset(w * 0.82f, h * 0.08f),
-                            radius = w * 0.90f
-                        ),
-                        center = Offset(w * 0.82f, h * 0.08f),
-                        radius = w * 0.90f
+                            Offset(w * 0.82f, h * 0.08f),
+                            w * 0.90f
+                        )
                     )
+                }
+            }
+            onDrawBehind {
+                circles.forEach { (brush, center, radius) ->
+                    drawCircle(brush = brush, center = center, radius = radius)
                 }
             }
         }

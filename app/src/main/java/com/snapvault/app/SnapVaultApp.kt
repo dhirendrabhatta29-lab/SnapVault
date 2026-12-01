@@ -5,6 +5,10 @@ import android.content.Intent
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import com.snapvault.app.data.local.ApiKeyStore
 import com.snapvault.app.data.local.SnapVaultDatabase
 import com.snapvault.app.data.remote.GeminiApiService
@@ -15,7 +19,7 @@ import com.snapvault.app.data.repository.MediaStoreScanner
 import com.snapvault.app.data.repository.SnapVaultRepository
 import com.snapvault.app.data.worker.AutoScanScheduler
 
-class SnapVaultApp : Application() {
+class SnapVaultApp : Application(), ImageLoaderFactory {
     lateinit var repository: SnapVaultRepository
         private set
 
@@ -35,6 +39,24 @@ class SnapVaultApp : Application() {
         )
         AutoScanScheduler.syncWithPreferences(this, keyStore)
         publishDirectShareShortcut()
+    }
+
+    override fun newImageLoader(): ImageLoader {
+        return ImageLoader.Builder(this)
+            .allowRgb565(true)
+            .respectCacheHeaders(false)
+            .memoryCache {
+                MemoryCache.Builder(this)
+                    .maxSizePercent(0.25)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(cacheDir.resolve("image_cache"))
+                    .maxSizeBytes(128L * 1024 * 1024)
+                    .build()
+            }
+            .build()
     }
 
     private fun publishDirectShareShortcut() {

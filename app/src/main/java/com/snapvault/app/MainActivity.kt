@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,7 +20,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -30,7 +31,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -42,21 +42,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Precision
 import com.snapvault.app.data.local.CalendarEventEntity
 import com.snapvault.app.ui.components.MinimalScanToast
 import com.snapvault.app.ui.screens.*
@@ -190,11 +195,26 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
     val context = LocalContext.current
+    val localView = LocalView.current
     var activeTab by remember { mutableStateOf(NavTab.HOME) }
     var showSettingsPage by remember { mutableStateOf(false) }
     var dockVisible by remember { mutableStateOf(true) }
     var activeHomePosterUrl by remember { mutableStateOf<String?>(null) }
     val hazeState = remember { HazeState() }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        DisposableEffect(localView) {
+            val activeDisplay = localView.display ?: runCatching { context.display }.getOrNull()
+            val peakRefreshRate = activeDisplay?.supportedModes
+                ?.maxOfOrNull { it.refreshRate }
+                ?.takeIf { it > 60f }
+                ?: 120f
+            localView.requestedFrameRate = peakRefreshRate
+            onDispose {
+                localView.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
+            }
+        }
+    }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val screenshots by viewModel.screenshots.collectAsStateWithLifecycle()
@@ -273,9 +293,9 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
     val dockNestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < -12f) {
+                if (available.y < -12f && dockVisible) {
                     dockVisible = false
-                } else if (available.y > 12f) {
+                } else if (available.y > 12f && !dockVisible) {
                     dockVisible = true
                 }
                 return Offset.Zero
@@ -308,28 +328,37 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
                 label = "globalAmbientBackdrop"
             ) { posterUrl ->
                 if (!posterUrl.isNullOrBlank()) {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    val ambientRequest = remember(context, posterUrl) {
+                        ImageRequest.Builder(context)
+                            .data(posterUrl)
+                            .size(96)
+                            .precision(Precision.INEXACT)
+                            .allowRgb565(true)
+                            .crossfade(false)
+                            .build()
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { }
+                    ) {
                         AsyncImage(
-                            model = ImageRequest.Builder(context)
-                                .data(posterUrl)
-                                .size(160)
-                                .crossfade(true)
-                                .build(),
+                            model = ambientRequest,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             colorFilter = vividColorFilter,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .blur(
-                                    radius = 58.dp,
+                                    radius = 32.dp,
                                     edgeTreatment = BlurredEdgeTreatment.Rectangle
                                 )
                         )
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
+                                .drawWithCache {
+                                    val scrimBrush = Brush.verticalGradient(
                                         colors = if (isDark) {
                                             listOf(
                                                 Color(0xFF0A1020).copy(alpha = 0.16f),
@@ -344,7 +373,10 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
                                             )
                                         }
                                     )
-                                )
+                                    onDrawBehind {
+                                        drawRect(brush = scrimBrush)
+                                    }
+                                }
                         )
                     }
                 }
@@ -552,39 +584,56 @@ private fun SlimIconBottomDock(
     modifier: Modifier = Modifier
 ) {
     val isDark = LocalIsDarkTheme.current
-    val offsetY by animateDpAsState(
-        targetValue = if (visible) 0.dp else 96.dp,
+    val density = LocalDensity.current
+    val hiddenOffsetPx = remember(density) { with(density) { 104.dp.toPx() } }
+    val translationYPx = animateFloatAsState(
+        targetValue = if (visible) 0f else hiddenOffsetPx,
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
         label = "dockOffset"
     )
+    val isDockHidden by remember(hiddenOffsetPx) {
+        derivedStateOf { translationYPx.value >= hiddenOffsetPx - 1f }
+    }
+    val dockBorder = remember(isDark) {
+        BorderStroke(
+            0.75.dp,
+            if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f)
+        )
+    }
+    val dockHazeStyle = remember {
+        HazeStyle(
+            backgroundColor = Color.Transparent,
+            tints = emptyList(),
+            blurRadius = 26.dp,
+            noiseFactor = 0.05f
+        )
+    }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(bottom = 10.dp)
-            .offset(y = offsetY),
+            .graphicsLayer {
+                translationY = translationYPx.value
+                alpha = if (isDockHidden) 0f else 1f
+            },
         contentAlignment = Alignment.Center
     ) {
         Surface(
             shape = CircleShape,
             color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(
-                0.75.dp,
-                if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f)
-            ),
+            border = dockBorder,
             shadowElevation = 0.dp,
             modifier = Modifier
                 .clip(CircleShape)
-                .hazeEffect(
-                    state = hazeState,
-                    style = HazeStyle(
-                        backgroundColor = Color.Transparent,
-                        tints = emptyList(),
-                        blurRadius = 26.dp,
-                        noiseFactor = 0.05f
-                    )
+                .then(
+                    if (!isDockHidden) {
+                        Modifier.hazeEffect(state = hazeState, style = dockHazeStyle)
+                    } else {
+                        Modifier
+                    }
                 )
         ) {
             Row(

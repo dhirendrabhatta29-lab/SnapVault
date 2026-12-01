@@ -1,6 +1,9 @@
 package com.snapvault.app.ui.screens
 
+import android.content.Context
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -8,8 +11,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -23,6 +28,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -34,14 +42,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Precision
 import com.snapvault.app.data.local.MovieEntity
 import com.snapvault.app.data.repository.TmdbRichMovieDetails
 import com.snapvault.app.ui.components.EmptyStateCard
 import com.snapvault.app.ui.theme.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.random.Random
+
+private val WatchNextCardShape = RoundedCornerShape(24.dp)
+private val PosterCardShape = RoundedCornerShape(18.dp)
+private val PagerRatingBg = Color.Black.copy(alpha = 0.62f)
+private val GridRatingBg = Color.Black.copy(alpha = 0.68f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,7 +73,17 @@ fun HomeScreen(
     onClearMovieDetails: () -> Unit = {},
     onHeroPosterChanged: (String?) -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val cardColors = snapCardColors()
+    val cardContainerColor = cardColors.containerColor
+    val cardBorder = snapCardBorder()
+    val placeholderBgColor = MaterialTheme.colorScheme.surfaceVariant
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val inactiveDotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
+    val gridState = rememberLazyGridState()
+
     var selectedMovie by remember { mutableStateOf<MovieEntity?>(null) }
+    val onSelectMovie = remember { { movie: MovieEntity -> selectedMovie = movie } }
 
     LaunchedEffect(selectedMovie?.id) {
         val current = selectedMovie
@@ -70,6 +95,7 @@ fun HomeScreen(
     }
 
     var shuffleSeed by remember { mutableIntStateOf(0) }
+    val baseShuffleSeed = remember { System.nanoTime() }
     var isShuffling by remember { mutableStateOf(false) }
 
     LaunchedEffect(isShuffling) {
@@ -81,7 +107,7 @@ fun HomeScreen(
 
     val watchNextItems = remember(movies, shuffleSeed) {
         movies.filter { !it.isWatched }
-            .shuffled(Random(System.nanoTime() + shuffleSeed))
+            .shuffled(Random(baseShuffleSeed + shuffleSeed))
             .take(8)
     }
 
@@ -100,6 +126,7 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -107,7 +134,11 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             // Minimal Header: ONLY "SnapVault" on left + Settings icon on right
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(
+                key = "header",
+                contentType = "header",
+                span = { GridItemSpan(maxLineSpan) }
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -133,13 +164,17 @@ fun HomeScreen(
             }
 
             if (!hasGeminiKey) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "api_banner",
+                    contentType = "api_banner",
+                    span = { GridItemSpan(maxLineSpan) }
+                ) {
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         ),
-                        border = snapCardBorder(),
+                        border = cardBorder,
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -169,7 +204,11 @@ fun HomeScreen(
 
             // Cinejoy-inspired Watch Next Hero Pager
             if (watchNextItems.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "watch_next",
+                    contentType = "watch_next_pager",
+                    span = { GridItemSpan(maxLineSpan) }
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             text = "Watch Next",
@@ -179,7 +218,13 @@ fun HomeScreen(
 
                         CinejoyWatchNextPager(
                             movies = watchNextItems,
-                            onSelect = { movie -> selectedMovie = movie },
+                            context = context,
+                            cardContainerColor = cardContainerColor,
+                            cardBorder = cardBorder,
+                            placeholderBgColor = placeholderBgColor,
+                            activeDotColor = primaryColor,
+                            inactiveDotColor = inactiveDotColor,
+                            onSelect = onSelectMovie,
                             onActivePosterChanged = onHeroPosterChanged
                         )
                     }
@@ -187,7 +232,11 @@ fun HomeScreen(
             }
 
             // All Movies Header
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(
+                key = "all_movies_header",
+                contentType = "section_header",
+                span = { GridItemSpan(maxLineSpan) }
+            ) {
                 Text(
                     text = "All Movies (${movies.size})",
                     style = MaterialTheme.typography.titleLarge,
@@ -197,7 +246,11 @@ fun HomeScreen(
             }
 
             if (movies.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "empty_state",
+                    contentType = "empty_state",
+                    span = { GridItemSpan(maxLineSpan) }
+                ) {
                     EmptyStateCard(
                         icon = Icons.Default.Movie,
                         title = "No movies collected yet",
@@ -205,10 +258,18 @@ fun HomeScreen(
                     )
                 }
             } else {
-                items(movies, key = { it.id }) { movie ->
+                items(
+                    items = movies,
+                    key = { it.id },
+                    contentType = { "movie_poster" }
+                ) { movie ->
                     MovieGridPosterCard(
                         movie = movie,
-                        onClick = { selectedMovie = movie }
+                        context = context,
+                        cardContainerColor = cardContainerColor,
+                        cardBorder = cardBorder,
+                        placeholderBgColor = placeholderBgColor,
+                        onSelect = onSelectMovie
                     )
                 }
             }
@@ -249,20 +310,29 @@ fun HomeScreen(
                             .height(164.dp)
                             .clip(RoundedCornerShape(18.dp))
                     ) {
+                        val backdropRequest = remember(displayBackdrop, context) {
+                            ImageRequest.Builder(context)
+                                .data(displayBackdrop)
+                                .size(780, 440)
+                                .precision(Precision.INEXACT)
+                                .allowRgb565(true)
+                                .build()
+                        }
                         AsyncImage(
-                            model = displayBackdrop,
+                            model = backdropRequest,
                             contentDescription = displayTitle,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
+                                .drawWithCache {
+                                    val scrim = Brush.verticalGradient(
                                         listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f))
                                     )
-                                )
+                                    onDrawWithContent {
+                                        drawContent()
+                                        drawRect(brush = scrim)
+                                    }
+                                }
                         )
                     }
                     Spacer(Modifier.height(14.dp))
@@ -274,12 +344,20 @@ fun HomeScreen(
                             .width(104.dp)
                             .height(154.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                            .background(placeholderBgColor),
                         contentAlignment = Alignment.Center
                     ) {
                         if (!displayPoster.isNullOrBlank()) {
+                            val posterRequest = remember(displayPoster, context) {
+                                ImageRequest.Builder(context)
+                                    .data(displayPoster)
+                                    .size(340, 510)
+                                    .precision(Precision.INEXACT)
+                                    .allowRgb565(true)
+                                    .build()
+                            }
                             AsyncImage(
-                                model = displayPoster,
+                                model = posterRequest,
                                 contentDescription = displayTitle,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
@@ -402,7 +480,11 @@ fun HomeScreen(
                 when {
                     cast.isNotEmpty() -> {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(cast, key = { "${it.id}_${it.name}" }) { member ->
+                            items(
+                                items = cast,
+                                key = { "${it.id}_${it.name}" },
+                                contentType = { "cast_member" }
+                            ) { member ->
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier.width(80.dp)
@@ -411,12 +493,20 @@ fun HomeScreen(
                                         modifier = Modifier
                                             .size(66.dp)
                                             .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                                            .background(placeholderBgColor),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (!member.profileUrl.isNullOrBlank()) {
+                                            val profileRequest = remember(member.profileUrl, context) {
+                                                ImageRequest.Builder(context)
+                                                    .data(member.profileUrl)
+                                                    .size(160)
+                                                    .precision(Precision.INEXACT)
+                                                    .allowRgb565(true)
+                                                    .build()
+                                            }
                                             AsyncImage(
-                                                model = member.profileUrl,
+                                                model = profileRequest,
                                                 contentDescription = member.name,
                                                 contentScale = ContentScale.Crop,
                                                 modifier = Modifier.fillMaxSize()
@@ -484,6 +574,12 @@ fun HomeScreen(
 @Composable
 private fun CinejoyWatchNextPager(
     movies: List<MovieEntity>,
+    context: Context,
+    cardContainerColor: Color,
+    cardBorder: BorderStroke?,
+    placeholderBgColor: Color,
+    activeDotColor: Color,
+    inactiveDotColor: Color,
     onSelect: (MovieEntity) -> Unit,
     onActivePosterChanged: (String?) -> Unit
 ) {
@@ -491,6 +587,7 @@ private fun CinejoyWatchNextPager(
 
     LaunchedEffect(movies, pagerState) {
         snapshotFlow { pagerState.currentPage }
+            .distinctUntilChanged()
             .collect { page ->
                 val active = movies.getOrNull(page)
                 onActivePosterChanged(active?.posterUrl ?: active?.backdropUrl)
@@ -500,6 +597,7 @@ private fun CinejoyWatchNextPager(
     Column(modifier = Modifier.fillMaxWidth()) {
         HorizontalPager(
             state = pagerState,
+            beyondViewportPageCount = 1,
             contentPadding = PaddingValues(horizontal = 4.dp),
             pageSpacing = 14.dp,
             modifier = Modifier
@@ -507,31 +605,72 @@ private fun CinejoyWatchNextPager(
                 .height(430.dp)
         ) { page ->
             val movie = movies[page]
-            val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
-            val cardScale = 1f - (abs(pageOffset) * 0.05f)
             val imageModel = movie.posterUrl ?: movie.backdropUrl
+            val ratingText = remember(movie.rating) {
+                if (movie.rating > 0.0) String.format(Locale.US, "%.1f", movie.rating) else ""
+            }
+            val metaLine = remember(movie.year, movie.genresCsv, movie.runtimeOrEpisodes) {
+                listOfNotNull(
+                    movie.year.takeIf { it.isNotBlank() },
+                    movie.genresCsv.split("•").firstOrNull()?.trim()?.takeIf { it.isNotBlank() },
+                    movie.runtimeOrEpisodes.takeIf { it.isNotBlank() }
+                ).joinToString(" • ")
+            }
+            val imageRequest = remember(imageModel, context) {
+                imageModel?.takeIf { it.isNotBlank() }?.let { url ->
+                    ImageRequest.Builder(context)
+                        .data(url)
+                        .size(720, 1080)
+                        .precision(Precision.INEXACT)
+                        .allowRgb565(true)
+                        .memoryCacheKey(url)
+                        .placeholderMemoryCacheKey(url)
+                        .crossfade(false)
+                        .build()
+                }
+            }
 
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = snapCardColors(),
-                border = snapCardBorder(),
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
+                        val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                            .coerceIn(-1f, 1f)
+                        val cardScale = 1f - (abs(pageOffset) * 0.05f)
                         scaleX = cardScale
                         scaleY = cardScale
                     }
+                    .clip(WatchNextCardShape)
+                    .background(cardContainerColor)
+                    .then(if (cardBorder != null) Modifier.border(cardBorder, WatchNextCardShape) else Modifier)
                     .clickable { onSelect(movie) }
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    if (!imageModel.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawWithCache {
+                            val scrimHeight = 210.dp.toPx().coerceAtMost(size.height)
+                            val topY = size.height - scrimHeight
+                            val scrimBrush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.72f),
+                                    Color.Black.copy(alpha = 0.94f)
+                                ),
+                                startY = topY,
+                                endY = size.height
+                            )
+                            val topLeft = Offset(0f, topY)
+                            val rectSize = Size(size.width, scrimHeight)
+                            onDrawWithContent {
+                                drawContent()
+                                drawRect(brush = scrimBrush, topLeft = topLeft, size = rectSize)
+                            }
+                        }
+                ) {
+                    if (imageRequest != null) {
                         AsyncImage(
-                            model = ImageRequest.Builder(LocalContext.current)
-                                .data(imageModel)
-                                .memoryCacheKey(imageModel)
-                                .placeholderMemoryCacheKey(imageModel)
-                                .crossfade(false)
-                                .build(),
+                            model = imageRequest,
                             contentDescription = movie.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
@@ -540,139 +679,170 @@ private fun CinejoyWatchNextPager(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                                .background(placeholderBgColor),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Default.Movie, contentDescription = null, modifier = Modifier.size(56.dp))
                         }
                     }
+                }
 
-                    // Rich Cinejoy-style bottom scrim
-                    Box(
+                // Top-right rating pill
+                if (ratingText.isNotEmpty()) {
+                    Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(210.dp)
-                            .align(Alignment.BottomCenter)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f), Color.Black.copy(alpha = 0.94f))
-                                )
-                            )
-                    )
-
-                    // Top-right rating pill
-                    if (movie.rating > 0.0) {
-                        Surface(
-                            color = Color.Black.copy(alpha = 0.62f),
-                            contentColor = Color.White,
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Default.Star, contentDescription = null, tint = AmberStar, modifier = Modifier.size(13.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = String.format(Locale.US, "%.1f", movie.rating),
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-
-                    // Bottom cinematic metadata block
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                            .align(Alignment.TopEnd)
+                            .padding(14.dp)
+                            .background(PagerRatingBg, CircleShape)
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val metaLine = listOfNotNull(
-                            movie.year.takeIf { it.isNotBlank() },
-                            movie.genresCsv.split("•").firstOrNull()?.trim()?.takeIf { it.isNotBlank() },
-                            movie.runtimeOrEpisodes.takeIf { it.isNotBlank() }
-                        ).joinToString(" • ")
-
-                        if (metaLine.isNotBlank()) {
-                            Text(
-                                text = metaLine,
-                                color = Color.White.copy(alpha = 0.78f),
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1
-                            )
-                        }
+                        Icon(Icons.Default.Star, contentDescription = null, tint = AmberStar, modifier = Modifier.size(13.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
-                            text = movie.title,
+                            text = ratingText,
                             color = Color.White,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                // Bottom cinematic metadata block
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (metaLine.isNotBlank()) {
+                        Text(
+                            text = metaLine,
+                            color = Color.White.copy(alpha = 0.78f),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1
+                        )
+                    }
+                    Text(
+                        text = movie.title,
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (movie.overview.isNotBlank()) {
+                        Text(
+                            text = movie.overview,
+                            color = Color.White.copy(alpha = 0.75f),
+                            style = MaterialTheme.typography.bodySmall,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (movie.overview.isNotBlank()) {
-                            Text(
-                                text = movie.overview,
-                                color = Color.White.copy(alpha = 0.75f),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
                     }
                 }
             }
         }
 
-        // Minimal pager dot indicators
+        // Minimal pager dot indicators isolated to avoid recomposing HorizontalPager on page change
         if (movies.size > 1) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                repeat(movies.size) { idx ->
-                    val active = pagerState.currentPage == idx
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 3.dp)
-                            .height(5.dp)
-                            .width(if (active) 18.dp else 5.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (active) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
-                            )
-                    )
-                }
-            }
+            WatchNextPagerDots(
+                pageCount = movies.size,
+                pagerState = pagerState,
+                activeColor = activeDotColor,
+                inactiveColor = inactiveDotColor
+            )
         }
     }
 }
 
 @Composable
-private fun MovieGridPosterCard(movie: MovieEntity, onClick: () -> Unit) {
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = snapCardColors(),
-        border = snapCardBorder(),
+private fun WatchNextPagerDots(
+    pageCount: Int,
+    pagerState: PagerState,
+    activeColor: Color,
+    inactiveColor: Color
+) {
+    val currentPage = pagerState.currentPage
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(pageCount) { idx ->
+            val active = currentPage == idx
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 3.dp)
+                    .height(5.dp)
+                    .width(if (active) 18.dp else 5.dp)
+                    .clip(CircleShape)
+                    .background(if (active) activeColor else inactiveColor)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MovieGridPosterCard(
+    movie: MovieEntity,
+    context: Context,
+    cardContainerColor: Color,
+    cardBorder: BorderStroke?,
+    placeholderBgColor: Color,
+    onSelect: (MovieEntity) -> Unit
+) {
+    val ratingText = remember(movie.rating) {
+        if (movie.rating > 0.0) String.format(Locale.US, "%.1f", movie.rating) else ""
+    }
+    val imageRequest = remember(movie.posterUrl, context) {
+        movie.posterUrl?.takeIf { it.isNotBlank() }?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(360, 540)
+                .precision(Precision.INEXACT)
+                .allowRgb565(true)
+                .memoryCacheKey(url)
+                .placeholderMemoryCacheKey(url)
+                .crossfade(false)
+                .build()
+        }
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(0.67f)
-            .clickable(onClick = onClick)
+            .clip(PosterCardShape)
+            .background(cardContainerColor)
+            .then(if (cardBorder != null) Modifier.border(cardBorder, PosterCardShape) else Modifier)
+            .clickable { onSelect(movie) }
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (!movie.posterUrl.isNullOrBlank()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val scrimHeight = 96.dp.toPx().coerceAtMost(size.height)
+                    val topY = size.height - scrimHeight
+                    val scrimBrush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.90f)),
+                        startY = topY,
+                        endY = size.height
+                    )
+                    val topLeft = Offset(0f, topY)
+                    val rectSize = Size(size.width, scrimHeight)
+                    onDrawWithContent {
+                        drawContent()
+                        drawRect(brush = scrimBrush, topLeft = topLeft, size = rectSize)
+                    }
+                }
+        ) {
+            if (imageRequest != null) {
                 AsyncImage(
-                    model = movie.posterUrl,
+                    model = imageRequest,
                     contentDescription = movie.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -681,80 +851,65 @@ private fun MovieGridPosterCard(movie: MovieEntity, onClick: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .background(placeholderBgColor),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Default.Movie, contentDescription = null, modifier = Modifier.size(44.dp))
                 }
             }
+        }
 
-            Box(
+        if (ratingText.isNotEmpty()) {
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(96.dp)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.90f)))
-                    )
-            )
-
-            if (movie.rating > 0.0) {
-                Surface(
-                    color = Color.Black.copy(alpha = 0.68f),
-                    contentColor = Color.White,
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Star, contentDescription = null, tint = AmberStar, modifier = Modifier.size(12.dp))
-                        Spacer(Modifier.width(3.dp))
-                        Text(
-                            text = String.format(Locale.US, "%.1f", movie.rating),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-
-            if (movie.isWatched) {
-                Icon(
-                    imageVector = Icons.Default.CheckCircle,
-                    contentDescription = "Watched",
-                    tint = KeepGreen,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(10.dp)
-                        .size(22.dp)
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(12.dp)
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .background(GridRatingBg, CircleShape)
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Icon(Icons.Default.Star, contentDescription = null, tint = AmberStar, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(3.dp))
                 Text(
-                    text = movie.title,
+                    text = ratingText,
                     color = Color.White,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold
                 )
-                if (movie.year.isNotBlank()) {
-                    Text(
-                        text = movie.year,
-                        color = Color.White.copy(alpha = 0.78f),
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
+            }
+        }
+
+        if (movie.isWatched) {
+            Icon(
+                imageVector = Icons.Default.CheckCircle,
+                contentDescription = "Watched",
+                tint = KeepGreen,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+                    .size(22.dp)
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(12.dp)
+        ) {
+            Text(
+                text = movie.title,
+                color = Color.White,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (movie.year.isNotBlank()) {
+                Text(
+                    text = movie.year,
+                    color = Color.White.copy(alpha = 0.78f),
+                    style = MaterialTheme.typography.labelSmall
+                )
             }
         }
     }
