@@ -38,9 +38,9 @@ private val ExpressiveDark = darkColorScheme(
     secondaryContainer = Color(0xFF772947),
     onSecondaryContainer = Color(0xFFFFD9E3),
     tertiary = Color(0xFF6EE7B7),
-    background = Color(0xFF12101A),
-    surface = Color(0xFF1A1726),
-    surfaceVariant = Color(0xFF272238),
+    background = Color(0xFF100C1A),
+    surface = Color(0xFF0D0A16),
+    surfaceVariant = Color(0xFF171326),
     onBackground = Color(0xFFF5F2FA),
     onSurface = Color(0xFFF5F2FA),
     onSurfaceVariant = Color(0xFFC4BDD6)
@@ -57,8 +57,8 @@ private val ExpressiveLight = lightColorScheme(
     onSecondaryContainer = Color(0xFF3E001E),
     tertiary = Color(0xFF0D9488),
     background = Color(0xFFFAF7FF),
-    surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFF1EBF9),
+    surface = Color(0xFFF3EEFC),
+    surfaceVariant = Color(0xFFE5DCF5),
     onBackground = Color(0xFF1B1726),
     onSurface = Color(0xFF1B1726),
     onSurfaceVariant = Color(0xFF534B66)
@@ -68,14 +68,14 @@ private val ExpressiveLight = lightColorScheme(
 private val LiquidGlassDark = darkColorScheme(
     primary = Color(0xFF7DD3FC),
     onPrimary = Color(0xFF062538),
-    primaryContainer = Color(0x4D38BDF8),
+    primaryContainer = Color(0xFF132D46),
     onPrimaryContainer = Color(0xFFE0F2FE),
     secondary = Color(0xFFC4B5FD),
     onSecondary = Color(0xFF1F1240),
     tertiary = Color(0xFF5EEAD4),
-    background = Color(0xFF070B14),
-    surface = Color(0xFF111A2E),
-    surfaceVariant = Color(0xFF1B2742),
+    background = Color(0xFF060A14),
+    surface = Color(0xFF0A1020),
+    surfaceVariant = Color(0xFF10192E),
     onBackground = Color(0xFFF8FAFC),
     onSurface = Color(0xFFF8FAFC),
     onSurfaceVariant = Color(0xFFCBD5E1)
@@ -84,14 +84,14 @@ private val LiquidGlassDark = darkColorScheme(
 private val LiquidGlassLight = lightColorScheme(
     primary = Color(0xFF0284C7),
     onPrimary = Color.White,
-    primaryContainer = Color(0x66BAE6FD),
+    primaryContainer = Color(0xFFBAE6FD),
     onPrimaryContainer = Color(0xFF082F49),
     secondary = Color(0xFF7C3AED),
     onSecondary = Color.White,
     tertiary = Color(0xFF0D9488),
     background = Color(0xFFEAF2FB),
-    surface = Color(0xFFF3F8FE),
-    surfaceVariant = Color(0xFFE2ECF8),
+    surface = Color(0xFFDFEBFA),
+    surfaceVariant = Color(0xFFD2E1F5),
     onBackground = Color(0xFF0F172A),
     onSurface = Color(0xFF0F172A),
     onSurfaceVariant = Color(0xFF334155)
@@ -101,13 +101,13 @@ private val LiquidGlassLight = lightColorScheme(
 private val ClassicDark = darkColorScheme(
     primary = Color(0xFF818CF8),
     onPrimary = Color(0xFF111322),
-    primaryContainer = Color(0xFF282B54),
+    primaryContainer = Color(0xFF23274D),
     onPrimaryContainer = Color(0xFFE0E7FF),
     secondary = Color(0xFFA78BFA),
     tertiary = Color(0xFF14B8A6),
     background = Color(0xFF0E1016),
-    surface = Color(0xFF151822),
-    surfaceVariant = Color(0xFF1E2230),
+    surface = Color(0xFF0B0E17),
+    surfaceVariant = Color(0xFF131724),
     onBackground = Color(0xFFF3F4F6),
     onSurface = Color(0xFFF3F4F6),
     onSurfaceVariant = Color(0xFF9CA3AF)
@@ -350,6 +350,8 @@ fun SnapVaultBackdrop(
 
 /**
  * Helper returning adaptive card container colors & specular glass borders for the active theme.
+ * Uses darker frosted layers in dark mode (and deeper smoked frost in light mode) so cards,
+ * menus, and controls stand out crisply above the ambient blurred background.
  */
 @Composable
 fun snapCardColors(): CardColors {
@@ -358,18 +360,39 @@ fun snapCardColors(): CardColors {
     val contentColor = MaterialTheme.colorScheme.onSurface
     return when (style) {
         AppThemeStyle.LIQUID_GLASS -> CardDefaults.cardColors(
-            containerColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.68f),
+            containerColor = if (isDark) Color(0xFF040813).copy(alpha = 0.62f) else Color(0xFFD0DFEF).copy(alpha = 0.72f),
             contentColor = contentColor
         )
         AppThemeStyle.MATERIAL_EXPRESSIVE -> CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+            containerColor = if (isDark) Color(0xFF0B0814).copy(alpha = 0.70f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.84f),
             contentColor = contentColor
         )
         AppThemeStyle.CLASSIC -> CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+            containerColor = if (isDark) Color(0xFF0A0D16).copy(alpha = 0.74f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.70f),
             contentColor = contentColor
         )
     }
+}
+
+@Composable
+fun snapDarkControlSurfaceColor(): Color {
+    val isDark = LocalIsDarkTheme.current
+    return if (isDark) Color(0xFF040710).copy(alpha = 0.74f) else Color(0xFF0F172A).copy(alpha = 0.16f)
+}
+
+@Composable
+fun snapMenuSurfaceColor(): Color {
+    val isDark = LocalIsDarkTheme.current
+    return if (isDark) Color(0xFF060A15).copy(alpha = 0.96f) else Color(0xFFDDE7F4)
+}
+
+@Composable
+fun snapDarkTonalButtonColors(): ButtonColors {
+    val isDark = LocalIsDarkTheme.current
+    return ButtonDefaults.filledTonalButtonColors(
+        containerColor = if (isDark) Color(0xFF050914).copy(alpha = 0.82f) else Color(0xFF0F172A).copy(alpha = 0.16f),
+        contentColor = MaterialTheme.colorScheme.onSurface
+    )
 }
 
 @Composable
@@ -381,15 +404,15 @@ fun snapCardBorder(): BorderStroke? {
             width = 1.dp,
             brush = Brush.linearGradient(
                 colors = if (isDark) {
-                    listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.08f))
+                    listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f))
                 } else {
-                    listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.35f))
+                    listOf(Color.White.copy(alpha = 0.85f), Color.Black.copy(alpha = 0.10f))
                 }
             )
         )
         AppThemeStyle.MATERIAL_EXPRESSIVE -> BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
         )
         AppThemeStyle.CLASSIC -> null
     }

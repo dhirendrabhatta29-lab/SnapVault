@@ -75,6 +75,7 @@ class SnapVaultRepository(
     private val geminiApi: GeminiApiService,
     private val tmdbApi: TmdbApiService,
     private val linkFetcher: LinkMetadataFetcher,
+    private val reelExtractor: ReelWebViewExtractor,
     private val mediaScanner: MediaStoreScanner,
     val calendarHelper: CalendarHelper
 ) {
@@ -322,15 +323,67 @@ class SnapVaultRepository(
         val geminiKey = apiKeyStore.getGeminiApiKey()
         if (geminiKey.isBlank()) return@runCatching initial
 
-        val contextText = buildString {
-            appendLine("Platform: ${preview.platform}")
-            appendLine("URL: ${preview.url}")
-            appendLine("Title: ${preview.title}")
-            if (preview.description.isNotBlank()) appendLine("Description: ${preview.description}")
-            if (rawText.isNotBlank() && rawText != preview.url) appendLine("Shared text: $rawText")
+        analyzeSavedLinkInternal(initial, geminiKey, rawText)
+    }
+
+    suspend fun analyzeSingleLink(link: SavedLinkEntity): Result<SavedLinkEntity> = runCatching {
+        val geminiKey = apiKeyStore.getGeminiApiKey()
+        require(geminiKey.isNotBlank()) { "Add your Gemini API key in Settings first." }
+        analyzeSavedLinkInternal(link, geminiKey, forceRefreshMetadata = true)
+    }
+
+    private suspend fun analyzeSavedLinkInternal(
+        link: SavedLinkEntity,
+        geminiKey: String,
+        rawText: String = "",
+        forceRefreshMetadata: Boolean = false
+    ): SavedLinkEntity {
+        val basePreview = if (forceRefreshMetadata || link.thumbnailUrl.isNullOrBlank() || link.description.isBlank()) {
+            runCatching { linkFetcher.fetchMetadata(link.url, rawText) }.getOrElse {
+                LinkPreviewMetadata(
+                    url = link.url,
+                    title = link.title,
+                    description = link.description,
+                    thumbnailUrl = link.thumbnailUrl,
+                    platform = link.platform
+                )
+            }
+        } else {
+            LinkPreviewMetadata(
+                url = link.url,
+                title = link.title,
+                description = link.description,
+                thumbnailUrl = link.thumbnailUrl,
+                platform = link.platform
+            )
         }
 
-        val extracted = callGeminiTextOnly(geminiKey, contextText)
+        val deep = runCatching {
+            reelExtractor.extractDeepContent(link.url, link.platform, basePreview)
+        }.getOrElse {
+            DeepLinkContent(
+                url = link.url,
+                title = basePreview.title,
+                captionText = basePreview.description,
+                thumbnailUrl = basePreview.thumbnailUrl,
+                visualSnapshotBase64 = null,
+                platform = link.platform
+            )
+        }
+
+        val title = deep.title.takeIf { it.isNotBlank() } ?: link.title
+        val description = deep.captionText.takeIf { it.isNotBlank() } ?: link.description
+        val thumbnailUrl = deep.thumbnailUrl ?: link.thumbnailUrl
+
+        val contextText = buildString {
+            appendLine("Platform: ${link.platform}")
+            appendLine("URL: ${link.url}")
+            appendLine("Title: $title")
+            if (description.isNotBlank()) appendLine("Caption/Page Text: $description")
+            if (rawText.isNotBlank() && rawText != link.url) appendLine("Shared text: $rawText")
+        }
+
+        val extracted = callGeminiTextOnly(geminiKey, contextText, deep.visualSnapshotBase64)
         val highlights = buildList {
             extracted.movies.forEach { add("Movie: ${it.title}") }
             extracted.shoppingItems.forEach { add("Buy: ${it.name}") }
@@ -338,7 +391,10 @@ class SnapVaultRepository(
             extracted.calendarEvents.forEach { add("Event: ${it.title}") }
         }
 
-        val updated = initial.copy(
+        val updated = link.copy(
+            title = title,
+            description = description.take(500),
+            thumbnailUrl = thumbnailUrl,
             category = extracted.category,
             aiSummary = extracted.summary,
             extractedHighlightsCsv = highlights.joinToString(" • "),
@@ -351,7 +407,7 @@ class SnapVaultRepository(
             sourceLabel = updated.title,
             sourceImageUrl = updated.thumbnailUrl
         )
-        updated
+        return updated
     }
 
     private suspend fun analyzeScreenshotInternal(shot: ScreenshotEntity, geminiKey: String): Boolean {
@@ -395,16 +451,20 @@ class SnapVaultRepository(
         return true
     }
 
-    private suspend fun callGeminiTextOnly(geminiKey: String, contextText: String): ExtractedSnapData {
+    private suspend fun callGeminiTextOnly(
+        geminiKey: String,
+        contextText: String,
+        visualSnapshotBase64: String? = null
+    ): ExtractedSnapData {
         val nowIso = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+        val parts = buildList {
+            add(GeminiPart(text = GeminiExtractionSchema.buildPrompt(nowIso, contextText)))
+            if (!visualSnapshotBase64.isNullOrBlank()) {
+                add(GeminiPart(inlineData = GeminiInlineData(mimeType = "image/jpeg", data = visualSnapshotBase64)))
+            }
+        }
         val request = GeminiRequest(
-            contents = listOf(
-                GeminiContent(
-                    parts = listOf(
-                        GeminiPart(text = GeminiExtractionSchema.buildPrompt(nowIso, contextText))
-                    )
-                )
-            ),
+            contents = listOf(GeminiContent(parts = parts)),
             generationConfig = GeminiGenerationConfig(
                 responseMimeType = "application/json",
                 responseSchema = GeminiExtractionSchema.schema()

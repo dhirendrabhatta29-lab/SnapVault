@@ -35,6 +35,13 @@ All notable changes to **SnapVault** are documented in this file.
 - **Single-Layer Blur Pills & Top Spacing (`RadarScreen.kt`, `ListsScreen.kt`)**:
   - Replaced clickable `Surface(onClick)` wrappers on `RadarScreen` refresh/genre pills and `ListsScreen` `+ Add` / tab pills with single-layer `Box` containers (`clip(CircleShape)` -> `hazeEffect` -> `border`) so `minimumInteractiveComponentSize()` no longer creates an outer blur halo outside the pill outline.
   - Increased top list `contentPadding` (`124.dp` on Radar, `132.dp` on Lists & Events) so floating blur pills never overlap the first section header or card.
+- **Links Manual Re-Analysis, Instagram Sign-In & YouTube/TikTok Analyzers (`ReelWebViewExtractor.kt`, `LinksScreen.kt`, `SettingsScreen.kt`, `SnapVaultRepository.kt`, `SnapVaultViewModel.kt`)**:
+  - Restored `ReelWebViewExtractor` supporting TikTok & YouTube oEmbed (with `vt.tiktok.com` / `vm.tiktok.com` / `tiktok.com/t/` / `youtu.be` / `/shorts/` redirect resolution), offscreen `WebView` DOM + JPEG snapshot extraction (`CookieManager` session support), and multimodal Gemini analysis of extracted frames and captions.
+  - Restored per-link **Re-analyze** / **Analyze Now** action buttons with live progress spinner (`syncingLinkId`) on every card in `LinksScreen`, plus floating Haze-blurred `+ Add` and platform filter pills (`All`, `Instagram`, `TikTok`, `YouTube`, `X`, `Web`).
+  - Restored **Instagram & Link Analyzers** in `SettingsScreen`, including the **Sign in to Instagram (for Reels)** full-screen `InstagramLoginDialog` (`WebView` with live `sessionid=` cookie detection and `Connected` status badge) and active **YouTube & TikTok Link Analyzers** status row.
+- **Darker Blur on Buttons & Menus (`CommonComponents.kt`, `Theme.kt`, `MainActivity.kt`, all screens)**:
+  - Added deeper dark-smoked `HazeTint` + `fallbackTint` (`#040710` @ 68% in dark mode, `#0F172A` @ 24% in light mode) in `snapBlurStyle()` so the floating navigation dock, header pills, filter chips, and search bar stand out crisply over the page background blur.
+  - Darkened `snapCardColors()`, `snapDarkControlSurfaceColor()`, `snapDarkTonalButtonColors()`, `snapMenuSurfaceColor()`, modal bottom sheets, dropdown menus, dialogs, and action buttons across `HomeScreen`, `RadarScreen`, `ListsScreen`, `ScreenshotsScreen`, `CleanerScreen`, `LinksScreen`, and `SettingsScreen`.
 - **Version Bump**: Updated `versionCode` to `7` and `versionName` to `"2.2.0"`.
 
 ## [2.1.0] - 2026-11-28

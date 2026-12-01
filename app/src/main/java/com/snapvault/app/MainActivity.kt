@@ -30,7 +30,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -64,11 +63,12 @@ import coil.request.ImageRequest
 import coil.size.Precision
 import com.snapvault.app.data.local.CalendarEventEntity
 import com.snapvault.app.ui.components.MinimalScanToast
+import com.snapvault.app.ui.components.snapBlurBorder
+import com.snapvault.app.ui.components.snapBlurStyle
 import com.snapvault.app.ui.screens.*
 import com.snapvault.app.ui.theme.*
 import com.snapvault.app.ui.viewmodel.SnapVaultViewModel
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 
@@ -502,19 +502,14 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
                                     onDeleteCalendarEvent = viewModel::deleteCalendarEvent
                                 )
 
-                                NavTab.SCREENSHOTS -> Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .hazeSource(state = hazeState, zIndex = 1f)
-                                ) {
-                                    ScreenshotsScreen(
-                                        screenshots = screenshots,
-                                        onScanClick = ::requestPermissionsAndScan,
-                                        onAnalyzeSingle = viewModel::analyzeSingleScreenshot,
-                                        onDeleteFromTrash = viewModel::deleteScreenshotFromTrash,
-                                        onClearAllTrashed = viewModel::clearAllTrashedScreenshots
-                                    )
-                                }
+                                NavTab.SCREENSHOTS -> ScreenshotsScreen(
+                                    screenshots = screenshots,
+                                    hazeState = hazeState,
+                                    onScanClick = ::requestPermissionsAndScan,
+                                    onAnalyzeSingle = viewModel::analyzeSingleScreenshot,
+                                    onDeleteFromTrash = viewModel::deleteScreenshotFromTrash,
+                                    onClearAllTrashed = viewModel::clearAllTrashedScreenshots
+                                )
 
                                 NavTab.CLEANER -> Box(
                                     modifier = Modifier
@@ -531,17 +526,14 @@ private fun SnapVaultRoot(viewModel: SnapVaultViewModel) {
                                     )
                                 }
 
-                                NavTab.LINKS -> Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .hazeSource(state = hazeState, zIndex = 1f)
-                                ) {
-                                    LinksScreen(
-                                        links = savedLinks,
-                                        onAddLink = viewModel::ingestSharedLink,
-                                        onDeleteLink = viewModel::deleteLink
-                                    )
-                                }
+                                NavTab.LINKS -> LinksScreen(
+                                    links = savedLinks,
+                                    hazeState = hazeState,
+                                    syncingLinkId = uiState.syncingLinkId,
+                                    onAddLink = viewModel::ingestSharedLink,
+                                    onSyncLink = viewModel::syncLink,
+                                    onDeleteLink = viewModel::deleteLink
+                                )
                             }
                         }
                     }
@@ -583,7 +575,6 @@ private fun SlimIconBottomDock(
     onSelect: (NavTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = LocalIsDarkTheme.current
     val density = LocalDensity.current
     val hiddenOffsetPx = remember(density) { with(density) { 104.dp.toPx() } }
     val translationYPx = animateFloatAsState(
@@ -594,20 +585,8 @@ private fun SlimIconBottomDock(
     val isDockHidden by remember(hiddenOffsetPx) {
         derivedStateOf { translationYPx.value >= hiddenOffsetPx - 1f }
     }
-    val dockBorder = remember(isDark) {
-        BorderStroke(
-            0.75.dp,
-            if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f)
-        )
-    }
-    val dockHazeStyle = remember {
-        HazeStyle(
-            backgroundColor = Color.Transparent,
-            tints = emptyList(),
-            blurRadius = 26.dp,
-            noiseFactor = 0.05f
-        )
-    }
+    val dockBorder = snapBlurBorder()
+    val dockHazeStyle = snapBlurStyle()
 
     Box(
         modifier = modifier

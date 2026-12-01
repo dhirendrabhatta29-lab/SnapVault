@@ -53,7 +53,8 @@ data class SnapVaultUiState(
     val radarError: String? = null,
     val selectedMovieDetails: TmdbRichMovieDetails? = null,
     val isMovieDetailsLoading: Boolean = false,
-    val movieDetailsError: String? = null
+    val movieDetailsError: String? = null,
+    val syncingLinkId: Long? = null
 )
 
 class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
@@ -496,6 +497,31 @@ class SnapVaultViewModel(private val repo: SnapVaultRepository) : ViewModel() {
 
     fun deleteCalendarEvent(id: Long) = viewModelScope.launch { repo.deleteCalendarEvent(id) }
     fun deleteLink(id: Long) = viewModelScope.launch { repo.deleteLink(id) }
+
+    fun syncLink(link: SavedLinkEntity) {
+        if (_uiState.value.syncingLinkId != null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(syncingLinkId = link.id) }
+            repo.analyzeSingleLink(link).fold(
+                onSuccess = { updated ->
+                    _uiState.update {
+                        it.copy(
+                            syncingLinkId = null,
+                            statusMessage = "Analyzed \"${updated.title}\""
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            syncingLinkId = null,
+                            statusMessage = err.localizedMessage ?: "Link analysis failed"
+                        )
+                    }
+                }
+            )
+        }
+    }
 
     class Factory(private val repo: SnapVaultRepository) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")

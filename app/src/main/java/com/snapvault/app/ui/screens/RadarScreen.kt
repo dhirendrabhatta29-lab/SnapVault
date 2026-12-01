@@ -34,6 +34,8 @@ import com.snapvault.app.ui.components.snapBlurStyle
 import com.snapvault.app.ui.theme.AmberStar
 import com.snapvault.app.ui.theme.snapCardBorder
 import com.snapvault.app.ui.theme.snapCardColors
+import com.snapvault.app.ui.theme.snapDarkControlSurfaceColor
+import com.snapvault.app.ui.theme.snapMenuSurfaceColor
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
@@ -299,7 +301,10 @@ fun RadarScreen(
     }
 
     activeDetail?.let { rec ->
-        ModalBottomSheet(onDismissRequest = { activeDetail = null }) {
+        ModalBottomSheet(
+            onDismissRequest = { activeDetail = null },
+            containerColor = snapMenuSurfaceColor()
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -376,6 +381,11 @@ fun RadarScreen(
                         activeDetail = null
                     },
                     shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = snapDarkControlSurfaceColor(),
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    border = snapBlurBorder(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -475,7 +485,7 @@ private fun RadarPosterCard(
             // Rating pill top-right
             if (item.rating > 0.0) {
                 Surface(
-                    color = Color.Black.copy(alpha = 0.68f),
+                    color = Color(0xFF040710).copy(alpha = 0.80f),
                     shape = RoundedCornerShape(999.dp),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -501,7 +511,7 @@ private fun RadarPosterCard(
             Surface(
                 onClick = onQuickAdd,
                 shape = CircleShape,
-                color = Color.Black.copy(alpha = 0.68f),
+                color = Color(0xFF040710).copy(alpha = 0.80f),
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(8.dp)

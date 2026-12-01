@@ -13,6 +13,7 @@ import com.snapvault.app.data.local.ApiKeyStore
 import com.snapvault.app.data.local.SnapVaultDatabase
 import com.snapvault.app.data.remote.GeminiApiService
 import com.snapvault.app.data.remote.LinkMetadataFetcher
+import com.snapvault.app.data.remote.ReelWebViewExtractor
 import com.snapvault.app.data.remote.TmdbApiService
 import com.snapvault.app.data.repository.CalendarHelper
 import com.snapvault.app.data.repository.MediaStoreScanner
@@ -34,6 +35,7 @@ class SnapVaultApp : Application(), ImageLoaderFactory {
             geminiApi = GeminiApiService.create(),
             tmdbApi = TmdbApiService.create(),
             linkFetcher = LinkMetadataFetcher(),
+            reelExtractor = ReelWebViewExtractor(this),
             mediaScanner = MediaStoreScanner(this),
             calendarHelper = CalendarHelper(this)
         )

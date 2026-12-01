@@ -32,10 +32,13 @@ import com.snapvault.app.ui.components.CategoryBadge
 import com.snapvault.app.ui.components.EmptyStateCard
 import com.snapvault.app.ui.components.hasGlobalDeletePermission
 import com.snapvault.app.ui.components.launchGlobalDeletePermissionSettings
+import com.snapvault.app.ui.components.snapBlurBorder
 import com.snapvault.app.ui.theme.DeleteRed
 import com.snapvault.app.ui.theme.KeepGreen
 import com.snapvault.app.ui.theme.snapCardBorder
 import com.snapvault.app.ui.theme.snapCardColors
+import com.snapvault.app.ui.theme.snapDarkControlSurfaceColor
+import com.snapvault.app.ui.theme.snapDarkTonalButtonColors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -93,8 +96,16 @@ fun CleanerScreen(
                 )
             }
             if (canUndo) {
-                IconButton(onClick = onUndo) {
-                    Icon(Icons.Default.Undo, contentDescription = "Undo last keep")
+                Surface(
+                    onClick = onUndo,
+                    shape = CircleShape,
+                    color = snapDarkControlSurfaceColor(),
+                    border = snapBlurBorder(),
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Undo, contentDescription = "Undo last keep", modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }
@@ -129,6 +140,8 @@ fun CleanerScreen(
                     FilledTonalButton(
                         onClick = { launchGlobalDeletePermissionSettings(context) },
                         shape = CircleShape,
+                        colors = snapDarkTonalButtonColors(),
+                        border = snapBlurBorder(),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.height(32.dp)
                     ) {
@@ -224,8 +237,8 @@ fun CleanerScreen(
                 Surface(
                     onClick = { onDeleteFileKeepData(topCard) },
                     shape = CircleShape,
-                    color = DeleteRed.copy(alpha = 0.14f),
-                    border = BorderStroke(2.dp, DeleteRed),
+                    color = snapDarkControlSurfaceColor(),
+                    border = BorderStroke(1.5.dp, DeleteRed.copy(alpha = 0.85f)),
                     modifier = Modifier.size(68.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -241,8 +254,8 @@ fun CleanerScreen(
                 Surface(
                     onClick = { onKeep(topCard) },
                     shape = CircleShape,
-                    color = KeepGreen.copy(alpha = 0.14f),
-                    border = BorderStroke(2.dp, KeepGreen),
+                    color = snapDarkControlSurfaceColor(),
+                    border = BorderStroke(1.5.dp, KeepGreen.copy(alpha = 0.85f)),
                     modifier = Modifier.size(68.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {

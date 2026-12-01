@@ -88,3 +88,20 @@ Package: com.snapvault.app | Min SDK: 26 | Target/Compile SDK: 35 | Room DB: v4 
 - Single-Layer Haze Blur Pills & Header Spacing (RadarScreen.kt, ListsScreen.kt):
   * Replaced `Surface(onClick)` on Haze-blurred pills (`RadarScreen` Refresh & `BlurGenreChip`, `ListsScreen` `+ Add` & sub-tab pills) with single-layer `Box` containers (`clip(CircleShape)` -> `hazeEffect` -> `border`) so `minimumInteractiveComponentSize()` does not expand the blur halo outside the outline.
   * Updated `contentPadding` (`124.dp` on Radar, `132.dp` on Lists & Events) to keep a clean gap below the floating blur pills.
+
+========================================================================
+6. LINKS MANUAL RE-ANALYSIS, INSTAGRAM SIGN-IN & DARKER BLUR CONTROLS
+========================================================================
+- ReelWebViewExtractor.kt & SnapVaultRepository.kt:
+  * Restored `ReelWebViewExtractor` for deep link analysis:
+    - Tier 1 oEmbed for TikTok & YouTube with redirect resolution (`vt.tiktok.com`, `vm.tiktok.com`, `tiktok.com/t/`, `youtu.be/`, `/shorts/`) and thumbnail Base64 downloading.
+    - Tier 2 offscreen `WebView` DOM (`og:title`, `og:description`, `og:image`, `video.poster`, `body.innerText`) + visual JPEG bitmap capture using shared `CookieManager` cookies.
+  * Added `SnapVaultRepository.analyzeSingleLink(link)` and multimodal `callGeminiTextOnly(..., visualSnapshotBase64)` + `SnapVaultViewModel.syncLink(link)` (`syncingLinkId` state).
+- LinksScreen.kt:
+  * Converted header `+ Add` pill and platform filter pills (`All`, `Instagram`, `TikTok`, `YouTube`, `X`, `Web`) to single-layer darker Haze-blurred pills floating over the `.hazeSource` `LazyColumn`.
+  * Added prominent per-card **Re-analyze** / **Analyze Now** button (with loading spinner while analyzing) and circular delete button.
+- SettingsScreen.kt:
+  * Added **Instagram & Link Analyzers** section with **Sign in to Instagram (for Reels)** (opening full-screen `InstagramLoginDialog` WebView with live `sessionid=` cookie detection and `Connected` badge) and **YouTube & TikTok Link Analyzers** active status row.
+- Darker Blur Across All Buttons & Menus (CommonComponents.kt, Theme.kt, MainActivity.kt, all screens):
+  * Added `HazeTint` (`#040710` @ 68% alpha dark / `#0F172A` @ 24% alpha light) + matching `fallbackTint` to `snapBlurStyle()` so all blurred pills, chips, search bars, and the floating bottom dock are visibly darker than the page background blur.
+  * Added `snapDarkControlSurfaceColor()`, `snapDarkTonalButtonColors()`, and `snapMenuSurfaceColor()`, and applied darker frosted fills across `ScreenshotsScreen` (floating blurred search bar & chips), `CleanerScreen`, `HomeScreen`, `RadarScreen`, `ListsScreen`, `LinksScreen`, and `SettingsScreen` (cards, buttons, dropdowns, dialogs, and modal sheets).

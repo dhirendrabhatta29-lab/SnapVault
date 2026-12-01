@@ -33,26 +33,38 @@ import com.snapvault.app.data.local.SnapCategory
 import com.snapvault.app.ui.theme.LocalIsDarkTheme
 import com.snapvault.app.ui.theme.snapCardBorder
 import com.snapvault.app.ui.theme.snapCardColors
+import com.snapvault.app.ui.theme.snapDarkTonalButtonColors
+import com.snapvault.app.ui.theme.snapMenuSurfaceColor
 import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 @Composable
-fun snapBlurStyle(): HazeStyle = HazeStyle(
-    backgroundColor = Color.Transparent,
-    tints = emptyList(),
-    blurRadius = 26.dp,
-    noiseFactor = 0.05f
-)
+fun snapBlurStyle(): HazeStyle {
+    val isDark = LocalIsDarkTheme.current
+    val tintColor = if (isDark) {
+        Color(0xFF040710).copy(alpha = 0.68f)
+    } else {
+        Color(0xFF0F172A).copy(alpha = 0.24f)
+    }
+    return HazeStyle(
+        backgroundColor = Color.Transparent,
+        tint = HazeTint(tintColor),
+        blurRadius = 26.dp,
+        noiseFactor = 0.05f,
+        fallbackTint = HazeTint(tintColor)
+    )
+}
 
 @Composable
 fun snapBlurBorder(): BorderStroke {
     val isDark = LocalIsDarkTheme.current
     return BorderStroke(
         0.75.dp,
-        if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f)
+        if (isDark) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.16f)
     )
 }
 
@@ -158,8 +170,8 @@ fun MinimalScanToast(
         Surface(
             onClick = onDismiss,
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.94f),
-            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+            color = snapMenuSurfaceColor(),
+            border = snapBlurBorder(),
             shadowElevation = 6.dp
         ) {
             Row(
@@ -229,7 +241,10 @@ fun EmptyStateCard(
             )
             if (actionLabel != null && onAction != null) {
                 Spacer(Modifier.height(14.dp))
-                FilledTonalButton(onClick = onAction) {
+                FilledTonalButton(
+                    onClick = onAction,
+                    colors = snapDarkTonalButtonColors()
+                ) {
                     Text(actionLabel)
                 }
             }

@@ -55,8 +55,8 @@ import kotlin.random.Random
 
 private val WatchNextCardShape = RoundedCornerShape(24.dp)
 private val PosterCardShape = RoundedCornerShape(18.dp)
-private val PagerRatingBg = Color.Black.copy(alpha = 0.62f)
-private val GridRatingBg = Color.Black.copy(alpha = 0.68f)
+private val PagerRatingBg = Color(0xFF040710).copy(alpha = 0.78f)
+private val GridRatingBg = Color(0xFF040710).copy(alpha = 0.80f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,12 +152,20 @@ fun HomeScreen(
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1
                     )
-                    IconButton(onClick = onOpenSettings) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(snapDarkControlSurfaceColor(), CircleShape)
+                            .border(com.snapvault.app.ui.components.snapBlurBorder(), CircleShape)
+                            .clickable(onClick = onOpenSettings),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
                             imageVector = Icons.Filled.Settings,
                             contentDescription = "Settings",
                             tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
@@ -294,7 +302,8 @@ fun HomeScreen(
                 selectedMovie = null
                 onClearMovieDetails()
             },
-            sheetState = sheetState
+            sheetState = sheetState,
+            containerColor = snapMenuSurfaceColor()
         ) {
             Column(
                 modifier = Modifier
@@ -420,10 +429,14 @@ fun HomeScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(onClick = {
-                                onToggleMovieWatched(movie)
-                                selectedMovie = movie.copy(isWatched = !movie.isWatched)
-                            }) {
+                            FilledTonalButton(
+                                onClick = {
+                                    onToggleMovieWatched(movie)
+                                    selectedMovie = movie.copy(isWatched = !movie.isWatched)
+                                },
+                                colors = snapDarkTonalButtonColors(),
+                                border = com.snapvault.app.ui.components.snapBlurBorder()
+                            ) {
                                 Icon(
                                     if (movie.isWatched) Icons.Default.CheckCircle else Icons.Default.Visibility,
                                     contentDescription = null,

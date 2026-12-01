@@ -1,6 +1,7 @@
 package com.snapvault.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,6 +12,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -19,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,13 +33,21 @@ import com.snapvault.app.ui.components.CategoryBadge
 import com.snapvault.app.ui.components.EmptyStateCard
 import com.snapvault.app.ui.components.categoryLabel
 import com.snapvault.app.ui.components.formatShortDate
+import com.snapvault.app.ui.components.snapBlurBorder
+import com.snapvault.app.ui.components.snapBlurStyle
 import com.snapvault.app.ui.theme.snapCardBorder
 import com.snapvault.app.ui.theme.snapCardColors
+import com.snapvault.app.ui.theme.snapDarkTonalButtonColors
+import com.snapvault.app.ui.theme.snapMenuSurfaceColor
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScreenshotsScreen(
     screenshots: List<ScreenshotEntity>,
+    hazeState: HazeState,
     onScanClick: () -> Unit,
     onAnalyzeSingle: (ScreenshotEntity) -> Unit,
     onDeleteFromTrash: (Long) -> Unit,
@@ -67,111 +78,192 @@ fun ScreenshotsScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp)
-    ) {
-        Spacer(Modifier.height(14.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    val topContentPadding = 166.dp
+    val blurStyle = snapBlurStyle()
+    val blurBorder = snapBlurBorder()
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Scrollable grid passes beneath the darker blurred search bar, filter pills, and dock
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = hazeState, zIndex = 1f)
         ) {
-            Text(
-                text = "Screenshots Gallery",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
-            if (allTrashed.isNotEmpty()) {
-                Surface(
-                    onClick = { showTrashedFolder = true },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = topContentPadding, start = 16.dp, end = 16.dp, bottom = 96.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.DeleteOutline,
-                            contentDescription = "Trashed",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "${allTrashed.size}",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                    EmptyStateCard(
+                        icon = Icons.Default.PhotoLibrary,
+                        title = "No screenshots found",
+                        subtitle = "Grant media access and tap Scan to import your device screenshots and sort them with Gemini.",
+                        actionLabel = "Scan Device Screenshots",
+                        onAction = onScanClick
+                    )
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = topContentPadding,
+                        bottom = 96.dp
+                    ),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(filtered, key = { it.id }) { shot ->
+                        ScreenshotGalleryCard(
+                            screenshot = shot,
+                            onClick = { activeDetail = shot }
                         )
                     }
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
 
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            placeholder = { Text("Search text inside screenshots, movies, chats...") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = {
-                if (searchQuery.isNotBlank()) {
-                    IconButton(onClick = { searchQuery = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = "Clear")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(Modifier.height(10.dp))
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                FilterChip(
-                    selected = selectedCategory == null,
-                    onClick = { selectedCategory = null },
-                    label = { Text("All (${activeScreenshots.size})") }
-                )
-            }
-            items(SnapCategory.all) { cat ->
-                val count = activeScreenshots.count { it.category == cat }
-                FilterChip(
-                    selected = selectedCategory == cat,
-                    onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
-                    label = { Text("${categoryLabel(cat)} ($count)") }
-                )
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        if (filtered.isEmpty()) {
-            EmptyStateCard(
-                icon = Icons.Default.PhotoLibrary,
-                title = "No screenshots found",
-                subtitle = "Grant media access and tap Scan to import your device screenshots and sort them with Gemini.",
-                actionLabel = "Scan Device Screenshots",
-                onAction = onScanClick
-            )
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 92.dp),
-                modifier = Modifier.fillMaxSize()
+        // Floating Header + Darker Blurred Search Pill + Darker Blurred Category Pills
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                items(filtered, key = { it.id }) { shot ->
-                    ScreenshotGalleryCard(
-                        screenshot = shot,
-                        onClick = { activeDetail = shot }
+                Text(
+                    text = "Screenshots Gallery",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (allTrashed.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .height(36.dp)
+                            .clip(CircleShape)
+                            .hazeEffect(state = hazeState, style = blurStyle)
+                            .border(blurBorder, CircleShape)
+                            .clickable { showTrashedFolder = true }
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.DeleteOutline,
+                                contentDescription = "Trashed",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = "${allTrashed.size}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Darker live-blurred search bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .height(46.dp)
+                    .clip(CircleShape)
+                    .hazeEffect(state = hazeState, style = blurStyle)
+                    .border(blurBorder, CircleShape)
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (searchQuery.isEmpty()) {
+                            Text(
+                                text = "Search text inside screenshots, movies, chats...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (searchQuery.isNotBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .clickable { searchQuery = "" },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Clear",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    GalleryBlurChip(
+                        label = "All (${activeScreenshots.size})",
+                        selected = selectedCategory == null,
+                        hazeState = hazeState,
+                        onClick = { selectedCategory = null }
+                    )
+                }
+                items(SnapCategory.all) { cat ->
+                    val count = activeScreenshots.count { it.category == cat }
+                    GalleryBlurChip(
+                        label = "${categoryLabel(cat)} ($count)",
+                        selected = selectedCategory == cat,
+                        hazeState = hazeState,
+                        onClick = { selectedCategory = if (selectedCategory == cat) null else cat }
                     )
                 }
             }
@@ -180,7 +272,10 @@ fun ScreenshotsScreen(
 
     // Active screenshot detail sheet
     activeDetail?.let { shot ->
-        ModalBottomSheet(onDismissRequest = { activeDetail = null }) {
+        ModalBottomSheet(
+            onDismissRequest = { activeDetail = null },
+            containerColor = snapMenuSurfaceColor()
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -231,6 +326,8 @@ fun ScreenshotsScreen(
                         onAnalyzeSingle(shot)
                         activeDetail = null
                     },
+                    colors = snapDarkTonalButtonColors(),
+                    border = blurBorder,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -243,7 +340,10 @@ fun ScreenshotsScreen(
 
     // Trashed Logs ModalBottomSheet
     if (showTrashedFolder) {
-        ModalBottomSheet(onDismissRequest = { showTrashedFolder = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showTrashedFolder = false },
+            containerColor = snapMenuSurfaceColor()
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -357,6 +457,49 @@ fun ScreenshotsScreen(
 }
 
 @Composable
+private fun GalleryBlurChip(
+    label: String,
+    selected: Boolean,
+    hazeState: HazeState,
+    onClick: () -> Unit
+) {
+    val blurStyle = snapBlurStyle()
+    val blurBorder = snapBlurBorder()
+    Box(
+        modifier = Modifier
+            .height(36.dp)
+            .clip(CircleShape)
+            .hazeEffect(state = hazeState, style = blurStyle)
+            .then(
+                if (selected) {
+                    Modifier.background(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                        CircleShape
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .border(blurBorder, CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
+            },
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 private fun ScreenshotGalleryCard(
     screenshot: ScreenshotEntity,
     onClick: () -> Unit
@@ -386,7 +529,7 @@ private fun ScreenshotGalleryCard(
 
             if (screenshot.summary.isNotBlank()) {
                 Surface(
-                    color = Color.Black.copy(alpha = 0.72f),
+                    color = Color.Black.copy(alpha = 0.78f),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()

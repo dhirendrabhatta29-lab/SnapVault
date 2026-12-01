@@ -1,7 +1,16 @@
 package com.snapvault.app.ui.screens
 
+import android.annotation.SuppressLint
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,6 +34,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -31,6 +44,7 @@ import com.snapvault.app.data.local.AppDarkMode
 import com.snapvault.app.data.local.AppThemeStyle
 import com.snapvault.app.ui.components.hasGlobalDeletePermission
 import com.snapvault.app.ui.components.launchGlobalDeletePermissionSettings
+import com.snapvault.app.ui.components.snapBlurBorder
 import com.snapvault.app.ui.theme.*
 import com.snapvault.app.ui.viewmodel.KeyStatusUi
 import com.snapvault.app.ui.viewmodel.VerificationStatus
@@ -42,6 +56,13 @@ private val GEMINI_MODEL_OPTIONS = listOf(
     "gemini-2.5-pro",
     "gemini-2.0-flash"
 )
+
+private fun hasInstagramSessionCookie(): Boolean = runCatching {
+    CookieManager.getInstance()
+        .getCookie("https://www.instagram.com")
+        .orEmpty()
+        .contains("sessionid=")
+}.getOrDefault(false)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,6 +101,8 @@ fun SettingsScreen(
 
     var showFolderSheet by remember { mutableStateOf(false) }
     var folderQuery by remember { mutableStateOf("") }
+    var showInstagramLoginDialog by remember { mutableStateOf(false) }
+    var isInstagramConnected by remember { mutableStateOf(hasInstagramSessionCookie()) }
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -88,6 +111,7 @@ fun SettingsScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasSilentDelete = hasGlobalDeletePermission(context)
+                isInstagramConnected = hasInstagramSessionCookie()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -95,6 +119,10 @@ fun SettingsScreen(
     }
 
     val intervalOptions = listOf(15L to "15m", 60L to "1h", 360L to "6h")
+    val darkControlBg = snapDarkControlSurfaceColor()
+    val darkMenuBg = snapMenuSurfaceColor()
+    val darkButtonColors = snapDarkTonalButtonColors()
+    val controlBorder = snapBlurBorder()
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -103,8 +131,21 @@ fun SettingsScreen(
             TopAppBar(
                 title = { Text("Settings", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(darkControlBg, CircleShape)
+                            .border(controlBorder, CircleShape)
+                            .clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -136,7 +177,6 @@ fun SettingsScreen(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Gemini Key + inline Verify button
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -169,16 +209,22 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f)
                             )
 
-                            FilledIconButton(
+                            FilledTonalIconButton(
                                 onClick = { onVerifyGemini(geminiKey) },
                                 enabled = geminiStatus.status != VerificationStatus.CHECKING,
-                                modifier = Modifier.size(48.dp)
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = darkControlBg,
+                                    contentColor = MaterialTheme.colorScheme.primary
+                                ),
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .border(controlBorder, CircleShape)
                             ) {
                                 if (geminiStatus.status == VerificationStatus.CHECKING) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(18.dp),
                                         strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.onPrimary
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 } else {
                                     Icon(
@@ -199,7 +245,6 @@ fun SettingsScreen(
                             color = statusDetailColor(geminiStatus.status)
                         )
 
-                        // Compact ExposedDropdownMenuBox for Gemini Model
                         ExposedDropdownMenuBox(
                             expanded = modelDropdownExpanded,
                             onExpandedChange = { modelDropdownExpanded = !modelDropdownExpanded }
@@ -218,7 +263,8 @@ fun SettingsScreen(
                             )
                             ExposedDropdownMenu(
                                 expanded = modelDropdownExpanded,
-                                onDismissRequest = { modelDropdownExpanded = false }
+                                onDismissRequest = { modelDropdownExpanded = false },
+                                containerColor = darkMenuBg
                             ) {
                                 GEMINI_MODEL_OPTIONS.forEach { modelOption ->
                                     DropdownMenuItem(
@@ -261,7 +307,13 @@ fun SettingsScreen(
                                 )
                                 FilledTonalIconButton(
                                     onClick = { onSelectGeminiModel(customModelDraft) },
-                                    modifier = Modifier.size(48.dp)
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = darkControlBg,
+                                        contentColor = MaterialTheme.colorScheme.primary
+                                    ),
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .border(controlBorder, CircleShape)
                                 ) {
                                     Icon(Icons.Default.Check, contentDescription = "Apply custom model")
                                 }
@@ -270,7 +322,6 @@ fun SettingsScreen(
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
 
-                        // TMDb Key + inline Verify button
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -306,7 +357,13 @@ fun SettingsScreen(
                             FilledTonalIconButton(
                                 onClick = { onVerifyTmdb(tmdbKey) },
                                 enabled = tmdbStatus.status != VerificationStatus.CHECKING,
-                                modifier = Modifier.size(48.dp)
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = darkControlBg,
+                                    contentColor = MaterialTheme.colorScheme.primary
+                                ),
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .border(controlBorder, CircleShape)
                             ) {
                                 if (tmdbStatus.status == VerificationStatus.CHECKING) {
                                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -332,7 +389,106 @@ fun SettingsScreen(
                 }
             }
 
-            // --- 2. FOLDERS TO SCAN & AUTO-SCAN ---
+            // --- 2. INSTAGRAM & LINK ANALYZERS ---
+            item {
+                Text(
+                    text = "Instagram & Link Analyzers",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                Card(
+                    colors = snapCardColors(),
+                    border = snapCardBorder(),
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // Instagram WebView Sign-In row
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(darkControlBg, RoundedCornerShape(14.dp))
+                                .border(controlBorder, RoundedCornerShape(14.dp))
+                                .clickable { showInstagramLoginDialog = true }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Login,
+                                    contentDescription = null,
+                                    tint = if (isInstagramConnected) KeepGreen else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Sign in to Instagram (for Reels)",
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = if (isInstagramConnected) {
+                                            "Signed in • Reel captions, posters & visual frames unlocked"
+                                        } else {
+                                            "Sign in once so SnapVault can read login-walled Reels"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isInstagramConnected) KeepGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                StatusBadgePill(
+                                    label = if (isInstagramConnected) "Connected" else "Sign in",
+                                    active = isInstagramConnected
+                                )
+                            }
+                        }
+
+                        // YouTube & TikTok Link Analyzers row
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(darkControlBg, RoundedCornerShape(14.dp))
+                                .border(controlBorder, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.SmartDisplay,
+                                    contentDescription = null,
+                                    tint = KeepGreen,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "YouTube & TikTok Link Analyzers",
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "Built-in oEmbed, short-link resolver (vt/vm/youtu.be) & Gemini visual analysis",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                StatusBadgePill(label = "Active", active = true)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- 3. FOLDERS TO SCAN & AUTO-SCAN ---
             item {
                 Text(
                     text = "Scanning & Folders",
@@ -350,23 +506,22 @@ fun SettingsScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Single clean clickable row for Folders to Scan
                         val previewNames = selectedFolders.sorted().take(2).joinToString(", ")
                         val extraSuffix = if (selectedFolders.size > 2) " +${selectedFolders.size - 2}" else ""
-                        Surface(
-                            onClick = {
-                                onOpenFolderPicker()
-                                showFolderSheet = true
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.fillMaxWidth()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(darkControlBg, RoundedCornerShape(14.dp))
+                                .border(controlBorder, RoundedCornerShape(14.dp))
+                                .clickable {
+                                    onOpenFolderPicker()
+                                    showFolderSheet = true
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -387,11 +542,12 @@ fun SettingsScreen(
                             }
                         }
 
-                        // Manual Scan button (moved from Home to Settings)
                         FilledTonalButton(
                             onClick = onScanNow,
                             enabled = !isScanning,
                             shape = RoundedCornerShape(999.dp),
+                            colors = darkButtonColors,
+                            border = controlBorder,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             if (isScanning) {
@@ -407,18 +563,17 @@ fun SettingsScreen(
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
 
-                        // Global permission for silent file deletion in Cleaner
-                        Surface(
-                            onClick = { launchGlobalDeletePermissionSettings(context) },
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.fillMaxWidth()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(darkControlBg, RoundedCornerShape(14.dp))
+                                .border(controlBorder, RoundedCornerShape(14.dp))
+                                .clickable { launchGlobalDeletePermissionSettings(context) }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -468,7 +623,10 @@ fun SettingsScreen(
                                     SegmentedButton(
                                         selected = autoScanIntervalMinutes == mins,
                                         onClick = { onUpdateAutoScan(true, mins) },
-                                        shape = SegmentedButtonDefaults.itemShape(index, intervalOptions.size)
+                                        shape = SegmentedButtonDefaults.itemShape(index, intervalOptions.size),
+                                        colors = SegmentedButtonDefaults.colors(
+                                            inactiveContainerColor = darkControlBg
+                                        )
                                     ) {
                                         Text("Every $label", maxLines = 1)
                                     }
@@ -479,7 +637,7 @@ fun SettingsScreen(
                 }
             }
 
-            // --- 3. APPEARANCE & THEMING ---
+            // --- 4. APPEARANCE & THEMING ---
             item {
                 Text(
                     text = "Appearance & Theme",
@@ -522,7 +680,10 @@ fun SettingsScreen(
                                 SegmentedButton(
                                     selected = darkMode == mode,
                                     onClick = { onSelectDarkMode(mode) },
-                                    shape = SegmentedButtonDefaults.itemShape(index, AppDarkMode.entries.size)
+                                    shape = SegmentedButtonDefaults.itemShape(index, AppDarkMode.entries.size),
+                                    colors = SegmentedButtonDefaults.colors(
+                                        inactiveContainerColor = darkControlBg
+                                    )
                                 ) {
                                     Text(mode.label, maxLines = 1)
                                 }
@@ -536,7 +697,16 @@ fun SettingsScreen(
         }
     }
 
-    // Searchable Folders to Scan ModalBottomSheet
+    if (showInstagramLoginDialog) {
+        InstagramLoginDialog(
+            onDismiss = {
+                CookieManager.getInstance().flush()
+                isInstagramConnected = hasInstagramSessionCookie()
+                showInstagramLoginDialog = false
+            }
+        )
+    }
+
     if (showFolderSheet) {
         val sortedFilteredFolders = remember(availableFolders, selectedFolders, folderQuery) {
             val q = folderQuery.trim().lowercase()
@@ -549,7 +719,10 @@ fun SettingsScreen(
                 )
         }
 
-        ModalBottomSheet(onDismissRequest = { showFolderSheet = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showFolderSheet = false },
+            containerColor = darkMenuBg
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -626,22 +799,51 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun StatusBadgePill(label: String, active: Boolean) {
+    val bg = if (active) KeepGreen.copy(alpha = 0.22f) else snapDarkControlSurfaceColor()
+    val fg = if (active) KeepGreen else MaterialTheme.colorScheme.onSurface
+    val border = if (active) BorderStroke(0.75.dp, KeepGreen.copy(alpha = 0.45f)) else snapBlurBorder()
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(999.dp),
+        border = border
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (active) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = fg, modifier = Modifier.size(13.dp))
+            }
+            Text(
+                text = label,
+                color = fg,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
 private fun VerificationPill(status: KeyStatusUi) {
     val (bg, fg, label, icon) = when (status.status) {
         VerificationStatus.VERIFIED -> Quad(
-            KeepGreen.copy(alpha = 0.18f), KeepGreen, "Verified", Icons.Default.CheckCircle
+            KeepGreen.copy(alpha = 0.20f), KeepGreen, "Verified", Icons.Default.CheckCircle
         )
         VerificationStatus.CHECKING -> Quad(
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
             MaterialTheme.colorScheme.primary,
             "Checking",
             Icons.Default.Sync
         )
         VerificationStatus.FAILED -> Quad(
-            DeleteRed.copy(alpha = 0.18f), DeleteRed, "Not Verified", Icons.Default.ErrorOutline
+            DeleteRed.copy(alpha = 0.20f), DeleteRed, "Not Verified", Icons.Default.ErrorOutline
         )
         VerificationStatus.UNVERIFIED -> Quad(
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+            snapDarkControlSurfaceColor(),
             MaterialTheme.colorScheme.onSurfaceVariant,
             "Not Verified",
             Icons.Default.HelpOutline
@@ -688,14 +890,14 @@ private fun ThemeStyleOptionCard(
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
         } else {
-            MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)
+            snapDarkControlSurfaceColor()
         },
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+            width = if (selected) 2.dp else 0.75.dp,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -732,3 +934,157 @@ private fun ThemeStyleOptionCard(
 }
 
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+@SuppressLint("SetJavaScriptEnabled")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InstagramLoginDialog(onDismiss: () -> Unit) {
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var isConnected by remember { mutableStateOf(hasInstagramSessionCookie()) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            CookieManager.getInstance().flush()
+            webViewRef?.stopLoading()
+            webViewRef?.destroy()
+            webViewRef = null
+        }
+    }
+
+    Dialog(
+        onDismissRequest = {
+            CookieManager.getInstance().flush()
+            onDismiss()
+        },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Scaffold(
+            containerColor = snapMenuSurfaceColor(),
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = snapMenuSurfaceColor(),
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Sign in to Instagram",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (isConnected) {
+                                Surface(
+                                    color = KeepGreen.copy(alpha = 0.20f),
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text(
+                                        text = "Connected",
+                                        color = KeepGreen,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = {
+                                CookieManager.getInstance().flush()
+                                onDismiss()
+                            }
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Close")
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { webViewRef?.reload() }) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Reload")
+                        }
+                        TextButton(
+                            onClick = {
+                                CookieManager.getInstance().flush()
+                                onDismiss()
+                            }
+                        ) {
+                            Text("Done", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                )
+            }
+        ) { innerPadding ->
+            AndroidView(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        val cookieManager = CookieManager.getInstance()
+                        cookieManager.setAcceptCookie(true)
+                        cookieManager.setAcceptThirdPartyCookies(this, true)
+                        @Suppress("DEPRECATION")
+                        settings.apply {
+                            javaScriptEnabled = true
+                            domStorageEnabled = true
+                            databaseEnabled = true
+                            loadsImagesAutomatically = true
+                            javaScriptCanOpenWindowsAutomatically = true
+                            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            userAgentString =
+                                "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+                        }
+                        webChromeClient = WebChromeClient()
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val scheme = request?.url?.scheme?.lowercase()
+                                return scheme != "http" && scheme != "https"
+                            }
+
+                            override fun doUpdateVisitedHistory(
+                                view: WebView?,
+                                url: String?,
+                                isReload: Boolean
+                            ) {
+                                super.doUpdateVisitedHistory(view, url, isReload)
+                                val cm = CookieManager.getInstance()
+                                cm.flush()
+                                if (cm.getCookie("https://www.instagram.com").orEmpty().contains("sessionid=")) {
+                                    isConnected = true
+                                }
+                            }
+
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                val cm = CookieManager.getInstance()
+                                cm.flush()
+                                if (cm.getCookie("https://www.instagram.com").orEmpty().contains("sessionid=")) {
+                                    isConnected = true
+                                }
+                            }
+                        }
+                        loadUrl("https://www.instagram.com/accounts/login/")
+                        webViewRef = this
+                    }
+                }
+            )
+        }
+    }
+}

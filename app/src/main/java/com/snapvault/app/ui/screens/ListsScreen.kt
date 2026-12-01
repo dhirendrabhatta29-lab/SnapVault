@@ -43,6 +43,9 @@ import com.snapvault.app.ui.components.snapBlurStyle
 import com.snapvault.app.ui.theme.KeepGreen
 import com.snapvault.app.ui.theme.snapCardBorder
 import com.snapvault.app.ui.theme.snapCardColors
+import com.snapvault.app.ui.theme.snapDarkControlSurfaceColor
+import com.snapvault.app.ui.theme.snapDarkTonalButtonColors
+import com.snapvault.app.ui.theme.snapMenuSurfaceColor
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
@@ -302,9 +305,10 @@ fun ListsScreen(
             Card(
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = snapMenuSurfaceColor(),
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ),
+                border = snapBlurBorder(),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -356,6 +360,7 @@ fun ListsScreen(
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
+            containerColor = snapMenuSurfaceColor(),
             title = { Text(if (targetType == ListType.SHOPPING) "Add Shopping Item" else "Add To-Do") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -613,11 +618,19 @@ private fun CalendarEventRow(
             if (event.isSyncedToCalendar) {
                 AssistChip(
                     onClick = {},
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = snapDarkControlSurfaceColor()
+                    ),
+                    border = snapBlurBorder(),
                     label = { Text("Synced") },
                     leadingIcon = { Icon(Icons.Default.Check, contentDescription = null, tint = KeepGreen, modifier = Modifier.size(16.dp)) }
                 )
             } else {
-                FilledTonalButton(onClick = onSync) {
+                FilledTonalButton(
+                    onClick = onSync,
+                    colors = snapDarkTonalButtonColors(),
+                    border = snapBlurBorder()
+                ) {
                     Text("Add")
                 }
             }
